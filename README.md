@@ -171,3 +171,14 @@ make solver
 The grid file contains one row of letters per line, all rows of the same
 length. The program prints the position of the first and last letters of
 the word, `(x0,y0)(x1,y1)`, or `Not found`.
+
+## Render Module
+
+This module is used to generate the final image with the found words highlighted
+
+### Usage
+
+| Function | Description |
+|---|---|
+| `draw_solution(s, a, words, nb_words)` | Draw the solution on the surface `s` which must be oriented same as the surface used for the analysis `a`. It neads a list `words` of `struct found_word` defined in `common/src/word_result.h`, it also needs the size `nb_words` of the list |
+
