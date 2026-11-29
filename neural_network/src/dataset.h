@@ -23,6 +23,7 @@ typedef struct
 
 // Creates a grid of label from a txt file containing labels
 // the caller needs to free the list after
+// return NULL on error
 char *labels_read_grid(const char *path, size_t *rows, size_t *cols);
 
 // Creates a dataset from an analysis of an image and a txt containing
@@ -30,10 +31,10 @@ char *labels_read_grid(const char *path, size_t *rows, size_t *cols);
 Dataset *dataset_from_grid(const struct analysis *analysis,
 			   const char *labels, size_t rows, size_t cols);
 
-// Creates a new dataset that is the concatenate of a list of dataset
+// Creates a new dataset that is the concatenation of a list of dataset
 Dataset *dataset_concat(Dataset **datasets, size_t count);
 
-// Destroy and free a dataset (do not call on a handmade dataset)
+// Frees a dataset (do not call on a handmade dataset)
 void dataset_free(Dataset *dataset);
 
 #endif
