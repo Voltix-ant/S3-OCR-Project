@@ -165,7 +165,6 @@ int main(int argc, char *argv[])
 				}
 			} else if (btn_index == 1) // AUTO ROTATE
             {
-				// printf("DEBUG: \"Auto rotate\" button clicked.\n"); // TO REPLACE
                 SDL_Surface *auto_rot = SDL_DuplicateSurface(og_img);
                 adaptive_threshold(auto_rot);
                 denoise_binarized(auto_rot);
@@ -182,17 +181,16 @@ int main(int argc, char *argv[])
 
 			} else if (btn_index == 2) // START ANALYSIS
 			{
-				printf("DEBUG: \"Start analysis\" button clicked.\n"); // TO REPLACE
 				// Rotate the surface
                 SDL_Surface *rot = rotate_surface(og_img, slider.angle);
 
-                save_result(rot,"2-rotation.png");
+                save_result(rot,"3-rotation.png");
                 adaptive_threshold(rot);
                 denoise_binarized(rot);
                 // Translate it to a matrix
                 struct matrix *mat = surface_to_matrix(rot);
                 // Save an image of the rotated version
-                save_result(rot,"3-binarized.png");
+                save_result(rot,"4-binarized.png");
 
                 // run analysis
                 struct analysis *a = analysis_run(mat);

@@ -77,3 +77,23 @@ struct matrix *matrix_rotate90(struct matrix *m, int quarter_turns) {
     destroy_matrix(m);
     return res;
 }
+
+struct matrix *matrix_copy(const struct matrix *m) {
+    /* Returns a new matrix with the same size and content as m.
+    The caller frees it with destroy_matrix(). */
+    struct matrix *c = malloc(sizeof(struct matrix));
+    if (!c)
+        errx(1, "matrix_copy : Could not allocate memory");
+    c->width = m->width;
+    c->height = m->height;
+    c->data = malloc(m->height * sizeof(*c->data));
+    if (!c->data)
+        errx(1, "matrix_copy : Could not allocate memory");
+    for (size_t y = 0; y < m->height; y++) {
+        c->data[y] = malloc(m->width * sizeof(**c->data));
+        if (!c->data[y])
+            errx(1, "matrix_copy : Could not allocate memory");
+        memcpy(c->data[y], m->data[y], m->width * sizeof(**c->data));
+    }
+    return c;
+}

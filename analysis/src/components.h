@@ -2,8 +2,11 @@
 #define COMPONENTS_H
 
 #include "common/src/matrix.h"
+#include "region.h"
+#include "projection.h"
 #include <err.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <math.h>
 
 struct box {
@@ -27,5 +30,7 @@ int median_char_height(struct matrix *m);
 int median_box_height(struct box_list *l);
 void merge_close_boxes(struct box_list *l, int char_h);
 void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h);
+size_t remove_grid_lines(struct matrix *m, const struct Region *grid,
+                         int char_h);
 
 #endif

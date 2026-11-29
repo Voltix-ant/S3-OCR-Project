@@ -79,11 +79,16 @@ struct analysis *analysis_run(struct matrix *mat) {
     }
 
     // ---- Grid letters ----
-    struct box_list *comps = find_components(mat, a->grid_region->x1,
+    // grid lines are erased in a copy, so that pieces of lines left by the
+    // denoising are not taken for letters
+    struct matrix *clean = matrix_copy(mat);
+    remove_grid_lines(clean, a->grid_region, a->char_h);
+    struct box_list *comps = find_components(clean, a->grid_region->x1,
             a->grid_region->y1, a->grid_region->x2, a->grid_region->y2);
+    destroy_matrix(clean);              // the boxes are enough from now on
     filter_letter_boxes(comps, a->char_h);
     merge_close_boxes(comps, a->char_h);
-    a->grid = build_letter_grid(comps, a->char_h);  // grid owns comps
+    a->grid = build_letter_grid(comps, a->char_h);
     check_letter_grid(a->grid);
 
     // ---- Word lists letters ----
@@ -173,15 +178,15 @@ int analysis_save_debug(const struct analysis *a, SDL_Surface *s) {
     }
     
     draw_regions(rec_regions, a->root);
-    save_result(rec_regions, "4-recursive_regions.png");
+    save_result(rec_regions, "5-recursive_regions.png");
 
     draw_macro_zones(macro, a->leaves, a->nb_leaves);
-    save_result(macro, "5-macro_zones.png");
+    save_result(macro, "6-classification.png");
 
     draw_letter_grid(letters, a->grid, REGION_GRID);
     for (size_t i = 0; i < a->nb_wordlists; i++)
         draw_letter_grid(letters, a->wordlists[i], REGION_WORDLIST);
-    save_result(letters, "6-letter_grid.png");
+    save_result(letters, "7-letter_grid.png");
 
     SDL_FreeSurface(rec_regions);
     SDL_FreeSurface(macro);

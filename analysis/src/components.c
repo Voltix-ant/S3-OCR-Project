@@ -289,3 +289,95 @@ void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h) {
         free(cols);
     }
 }
+
+static size_t find_line_bands(const int *counts, int n, int perp, int char_h,
+                              int *band_start, int *band_end) {
+    /* Finds the grid lines along one axis. counts[i] is the number of black
+    px of the row (or column) i of the region, n the number of rows (or
+    columns), and perp the size of the region in the other direction.
+    A line is a group of consecutive rows (or columns) that are mostly black
+    (at least half of perp) and thin (at most a quarter of a letter height).
+    The bands found are written in band_start / band_end (indices relative
+    to the region, both included), which must have room for n values.
+    Returns the number of bands found. */
+    double min_count = 0.5 * perp;
+    double max_thickness = 0.25 * char_h;
+    size_t nb = 0;
+    int start = -1;
+
+    for (int i = 0; i <= n; i++) {          // i == n closes a band at the end
+        int dense = (i < n) && counts[i] >= min_count;
+        if (dense) {
+            if (start == -1)
+                start = i;                  // a band begins
+        } else if (start != -1) {
+            int end = i - 1;                // the band just ended
+            if (end - start + 1 <= max_thickness) {
+                band_start[nb] = start;
+                band_end[nb] = end;
+                nb++;
+            }
+            start = -1;
+        }
+    }
+    return nb;
+}
+
+size_t remove_grid_lines(struct matrix *m, const struct Region *grid,
+                         int char_h) {
+    /* Erases (in white) the lines of the grid in the region grid of m, so
+    that the letters can be found as separate components even when the
+    lines are cut in pieces. m must be a copy : it is modified.
+    Nothing is erased if fewer than 3 lines are found in both directions
+    (grid without borders). Returns the number of lines erased. */
+    int width = grid->x2 - grid->x1 + 1;
+    int height = grid->y2 - grid->y1 + 1;
+
+    // projection measured once, before erasing anything
+    struct px_count_arr *proj = nb_blk_count(m, grid->x1, grid->y1,
+                                             grid->x2, grid->y2);
+
+    int *h_start = malloc(height * sizeof(int));
+    int *h_end = malloc(height * sizeof(int));
+    int *v_start = malloc(width * sizeof(int));
+    int *v_end = malloc(width * sizeof(int));
+    if (!h_start || !h_end || !v_start || !v_end)
+        errx(1, "remove_grid_lines : Could not allocate memory");
+
+    // horizontal lines : dense rows (compared to the grid width)
+    size_t nb_h = find_line_bands(proj->rows, height, width, char_h,
+                                  h_start, h_end);
+    // vertical lines : dense columns (compared to the grid height)
+    size_t nb_v = find_line_bands(proj->cols, width, height, char_h,
+                                  v_start, v_end);
+
+    // printf("remove_grid_lines : %zu horizontal, %zu vertical\n", nb_h, nb_v);
+
+    size_t erased = 0;
+    if (nb_h >= 3 || nb_v >= 3) {
+        // horizontal lines, widened by 1 px on each side, inside the region
+        for (size_t i = 0; i < nb_h; i++) {
+            int y_from = h_start[i] - 1 < 0 ? 0 : h_start[i] - 1;
+            int y_to = h_end[i] + 1 > height - 1 ? height - 1 : h_end[i] + 1;
+            for (int y = grid->y1 + y_from; y <= grid->y1 + y_to; y++)
+                for (int x = grid->x1; x <= grid->x2; x++)
+                    m->data[y][x] = 255;
+        }
+        // vertical lines, same thing on the columns
+        for (size_t i = 0; i < nb_v; i++) {
+            int x_from = v_start[i] - 1 < 0 ? 0 : v_start[i] - 1;
+            int x_to = v_end[i] + 1 > width - 1 ? width - 1 : v_end[i] + 1;
+            for (int x = grid->x1 + x_from; x <= grid->x1 + x_to; x++)
+                for (int y = grid->y1; y <= grid->y2; y++)
+                    m->data[y][x] = 255;
+        }
+        erased = nb_h + nb_v;
+    }
+
+    free(h_start);
+    free(h_end);
+    free(v_start);
+    free(v_end);
+    destroy_px_count_arr(proj);
+    return erased;
+}
