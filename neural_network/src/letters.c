@@ -54,7 +54,10 @@ char letter_recognize(NeuralNetwork *network, const struct matrix *image,
 		      double *confidence) {
 	double input[LETTER_INPUT_SIZE];
 
-	if (!network || letter_matrix_to_input(image, input) == -1) {
+	// a network of another shape (e.g. xnor.txt) would read out of bounds
+	if (!network || network->input_size != LETTER_INPUT_SIZE ||
+	    network->output_size != LETTER_OUTPUT_SIZE ||
+	    letter_matrix_to_input(image, input) == -1) {
 		return '?';
 	}
 
