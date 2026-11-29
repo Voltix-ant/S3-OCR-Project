@@ -125,9 +125,114 @@ and `-1` on error.
 ## Neural network module
 
 A multilayer perceptron with one hidden layer (sigmoid), a softmax output and
-a cross-entropy loss, trained by stochastic gradient descent. Layer sizes are
-parameters: the proof of concept uses 2 → 4 → 2, the letter recognizer will
-use 784 → n → 26 (28x28 images from the analysis module).
+a cross-entropy loss, trained by mini-batch gradient descent. Layer sizes are
+parameters: the proof of concept uses 2 → 4 → 2, the letter recognizer uses
+784 → n → 26 (one input per pixel of the 28x28 letters of the analysis
+module, one output per letter of the alphabet).
+
+### Files
+
+| File | Content |
+|---|---|
+| `neural_network.c/h` | Network creation, forward pass, backpropagation, training |
+| `activation.c/h`, `loss.c/h` | Sigmoid, softmax and cross-entropy |
+| `gradient.c/h` | Gradient of every weight and bias, summed over a batch |
+| `neural_save.c/h` | Saving and loading a network |
+| `letters.c/h` | Letter recognition on top of the generic network |
+| `dataset.c/h` | Training examples built from the analysis of an image |
+| `train_main.c` | Training program of the letter network (`./train`) |
+| `neural_network_main.c` | XNOR proof of concept (`./neural_network_test`) |
+
+### Recognizing a letter
+
+The application loads the trained network once, then calls
+`letter_recognize` on every 28x28 letter returned by the analysis module:
+
+```c
+#include "neural_network/src/letters.h"
+#include "neural_network/src/neural_save.h"
+
+NeuralNetwork *net = neural_network_load(LETTER_NETWORK_PATH);
+
+struct matrix *img = analysis_grid_letter(a, row, col);
+double confidence;
+char letter = letter_recognize(net, img, &confidence); // 'A' to 'Z'
+destroy_matrix(img);
+
+neural_network_destroy(net);
+```
+
+| Function | Description |
+|---|---|
+| `letter_recognize(net, img, &conf)` | Letter of a 28x28 image (`0` = ink, `255` = background), and its probability in `conf` (can be `NULL`). Returns `'?'` if the image is not 28x28 or if `net` is `NULL` or is not a 784 → n → 26 network |
+| `letter_matrix_to_input(img, input)` | Converts a 28x28 image into 784 values: `1.0` for ink, `0.0` for background |
+| `letter_to_expected(c, expected)` | One-hot vector of 26 values for the letter `c` |
+| `letter_from_output(output)` | Letter with the highest of the 26 outputs |
+| `letter_evaluate(net, dataset, correct, total)` | Recognition rate on a dataset (0 to 1), and per letter if `correct` and `total` are not `NULL` |
+
+- `LETTER_NETWORK_PATH` (in `letters.h`) is the network used by the
+  application. The path is relative: run the application from the repository
+  root.
+- If the file cannot be loaded, the application prints a warning and keeps
+  running: every letter is then recognized as `'?'`.
+
+### Training the letter network
+
+```sh
+make train
+./train [hidden_size] [epochs] [learning_rate] [batch_size]   # from the root
+./train 64 30 0.5 16
+```
+
+Default values: 300 hidden neurons, 30 epochs, learning rate 0.5, batches of
+16. The program:
+
+1. loads the level 1 images of `img_test/` and applies the same pretreatment
+   as `main.c` (grayscale, gaussian blur, adaptive threshold, denoise);
+2. runs the analysis on each image and builds one example per letter of the
+   grid, labelled by the text file next to the image;
+3. trains a new network (the random seed is fixed, so two runs with the same
+   arguments give the same result);
+4. prints the training time, the recognition rate on the training data and
+   the rate of every letter;
+5. saves the network to `neural_network/saves/letters_<hidden_size>.txt`.
+
+Only `letters_64.txt` and `letters_128.txt` are kept in the repository (see
+`.gitignore`): a 300 neuron network is about 6 MB of text.
+
+If the pretreatment of `main.c` changes, `train_main.c` must be changed in the
+same way, otherwise the network learns on letters that the application will
+never see.
+
+### Label files
+
+Each training image `img_test/<name>.png` has a `img_test/<name>.txt` file
+with the letters of its grid: one line per row of the grid, every row with
+the same number of letters.
+
+```
+PXUTSINIUPRVGBMDD
+EHAASPOJPETBEQZLC
+...
+```
+
+`labels_read_grid` accepts `\r\n` line endings and empty lines at the end of
+the file, and refuses lines of different lengths or with other characters
+than letters.
+
+### Datasets
+
+| Function | Description |
+|---|---|
+| `labels_read_grid(path, &rows, &cols)` | Reads a label file. Returns `rows * cols` letters (`grid[y * cols + x]`) to free, or `NULL` |
+| `dataset_from_grid(a, labels, rows, cols)` | One example per letter of the grid found by the analysis. `NULL` if the grid found is not `rows` x `cols` |
+| `dataset_concat(datasets, count)` | New dataset with a copy of all the examples, the sources can then be freed |
+| `dataset_free(dataset)` | Frees a dataset created by the functions above (never a `Dataset` built by hand, like the XNOR one) |
+
+The check of `dataset_from_grid` compares with `analysis_grid_cols`, which is
+the length of the first row only. When the analysis prints `WARNING : row ...
+has ... letters`, some letters of the image are shifted and its labels are
+wrong: do not train on it.
 
 ### Proof of concept (XNOR)
 
@@ -140,15 +245,16 @@ The program trains the network on the function not(A).not(B) + A.B for 2000
 epochs, saves it to `neural_network/saves/xnor.txt`, reloads it and checks
 that both networks give the same outputs.
 
-### Usage
+### Generic network
 
 | Function | Description |
 |---|---|
 | `neural_network_create(in, hidden, out)` | New network with Xavier-initialized weights, or `NULL` |
-| `neural_network_train(net, dataset, epochs, rate)` | Trains on a `Dataset` of one-hot examples |
+| `neural_network_train(net, dataset, epochs, rate, batch)` | Mini-batch training: the examples are shuffled at every epoch, then the weights are updated once per batch of `batch` examples (`1` = stochastic gradient descent). Call `srand` before for reproducible results |
+| `neural_network_forward(net, input)` | Computes `net->hidden` and `net->output` |
 | `neural_network_predict(net, input, output)` | Writes the output probabilities into `output` |
 | `neural_network_save(net, path)` | Saves the network to a text file, returns `0` or `-1` |
-| `neural_network_load(path)` | Loads a saved network, or `NULL` if the file is invalid |
+| `neural_network_load(path)` | Loads a saved network of any size, or `NULL` if the file is invalid |
 | `neural_network_destroy(net)` | Frees the network |
 
 ### Save file format
