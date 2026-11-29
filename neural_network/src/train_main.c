@@ -9,7 +9,7 @@
 #include <time.h>
 
 #define NB_IMAGES 3
-#define SAVE_PATH "neural_network/saves/last_train.txt"
+#define SAVE_DIR "neural_network/saves"
 #define SEED 42
 
 #define DEFAULT_EPOCHS 30
@@ -43,8 +43,11 @@ static struct matrix *load_binarised(const char *path) {
 		return NULL;
 	}
 
+	// keep exactly the same steps as main.c
 	grayscale(surface);
+	gaussian_blur(surface);
 	adaptive_threshold(surface);
+	denoise_binarized(surface);
 	struct matrix *matrix = surface_to_matrix(surface);
 	SDL_FreeSurface(surface);
 	return matrix;
@@ -185,10 +188,14 @@ int main(int argc, char **argv) {
 	double rate = letter_evaluate(network, dataset, correct, total);
 	print_results(rate, correct, total, dataset->size);
 
-	if (neural_network_save(network, SAVE_PATH) == -1) {
-		warnx("cannot save the network to %s", SAVE_PATH);
+	// one file per hidden size, e.g. letters_64.txt
+	char save_path[64];
+	snprintf(save_path, sizeof(save_path), SAVE_DIR "/letters_%zu.txt",
+		 hidden_size);
+	if (neural_network_save(network, save_path) == -1) {
+		warnx("cannot save the network to %s", save_path);
 	} else {
-		printf("\nNetwork saved to %s\n", SAVE_PATH);
+		printf("\nNetwork saved to %s\n", save_path);
 	}
 
 	neural_network_destroy(network);
