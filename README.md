@@ -180,19 +180,26 @@ neural_network_destroy(net);
 
 ```sh
 make train
-./train [hidden_size] [epochs] [learning_rate] [batch_size]   # from the root
-./train 64 30 0.5 16
+./train [-n hidden_size] [-e epochs] [-r learning_rate] [-b batch_size] \
+        [image.png ...]                     # run from the repository root
+./train -n 64 img_test/lvl1-img2.png img_test/lvl1-img3.png
+./train -h                                  # help
 ```
 
 Default values: 300 hidden neurons, 30 epochs, learning rate 0.5, batches of
-16. The program:
+16. Each image needs its labels in a `.txt` file of the same name
+(`img_test/lvl1-img2.png` → `img_test/lvl1-img2.txt`). Without image, the
+three level 1 images of `img_test/` are used. The program:
 
-1. loads the level 1 images of `img_test/` and applies the same pretreatment
-   as `main.c` (grayscale, gaussian blur, adaptive threshold, denoise);
-2. runs the analysis on each image and builds one example per letter of the
-   grid, labelled by the text file next to the image;
-3. trains a new network (the random seed is fixed, so two runs with the same
-   arguments give the same result);
+1. loads each image and applies the same pretreatment as `main.c`
+   (grayscale, gaussian blur, adaptive threshold, denoise);
+2. runs the analysis on it and builds one example per letter of the grid,
+   labelled by its `.txt` file. An image that cannot be opened, has no valid
+   label file or whose grid does not match its labels is skipped with a
+   warning;
+3. trains a new network on the letters of all the remaining images (the
+   random seed is fixed, so two runs with the same arguments give the same
+   result);
 4. prints the training time, the recognition rate on the training data and
    the rate of every letter;
 5. saves the network to `neural_network/saves/letters_<hidden_size>.txt`.
