@@ -6,9 +6,10 @@
 #include <err.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
+#include <unistd.h>
 
-#define NB_IMAGES 3
 #define SAVE_DIR "neural_network/saves"
 #define SEED 42
 
@@ -16,17 +17,48 @@
 #define DEFAULT_LEARNING_RATE 0.5
 #define DEFAULT_BATCH_SIZE 16
 
-static const char *images[NB_IMAGES] = {
+// images used when none is given on the command line
+static char *default_images[] = {
     "img_test/lvl1-img1.png",
     "img_test/lvl1-img2.png",
     "img_test/lvl1-img3.png",
 };
+#define NB_DEFAULT_IMAGES (sizeof(default_images) / sizeof(*default_images))
 
-static const char *label_files[NB_IMAGES] = {
-    "img_test/lvl1-img1.txt",
-    "img_test/lvl1-img2.txt",
-    "img_test/lvl1-img3.txt",
-};
+/* Prints how to use the program and exits with `status`. */
+static void usage(const char *name, int status) {
+	fprintf(status == EXIT_SUCCESS ? stdout : stderr,
+		"usage: %s [-n hidden_size] [-e epochs] [-r learning_rate] "
+		"[-b batch_size] [image.png ...]\n"
+		"Each image needs its labels in a .txt file of the same name.\n"
+		"Without image, the level 1 images of img_test/ are used.\n",
+		name);
+	exit(status);
+}
+
+/*
+ * Returns the path of the label file of an image: the same path with the
+ * extension replaced by ".txt" (img_test/a.png -> img_test/a.txt).
+ * The caller frees it. NULL on error.
+ */
+static char *label_path_of(const char *image_path) {
+	const char *slash = strrchr(image_path, '/');
+	const char *dot = strrchr(image_path, '.');
+	size_t length = strlen(image_path);
+
+	// a dot before the last '/' belongs to a directory, not to the file
+	if (dot && (!slash || dot > slash)) {
+		length = (size_t)(dot - image_path);
+	}
+
+	char *path = malloc(length + sizeof(".txt"));
+	if (!path) {
+		return NULL;
+	}
+	memcpy(path, image_path, length);
+	strcpy(path + length, ".txt");
+	return path;
+}
 
 static struct matrix *load_binarised(const char *path) {
 	SDL_Surface *image = IMG_Load(path);
@@ -53,12 +85,18 @@ static struct matrix *load_binarised(const char *path) {
 	return matrix;
 }
 
-static Dataset *image_dataset(const char *image_path,
-			      const char *label_path) {
+static Dataset *image_dataset(const char *image_path) {
+	char *label_path = label_path_of(image_path);
+	if (!label_path) {
+		return NULL;
+	}
+
 	size_t rows = 0;
 	size_t cols = 0;
 	char *labels = labels_read_grid(label_path, &rows, &cols);
+	free(label_path);
 	if (!labels) {
+		warnx("%s: skipped, no valid label file", image_path);
 		return NULL;
 	}
 
@@ -84,7 +122,7 @@ static Dataset *image_dataset(const char *image_path,
 	if (dataset) {
 		printf("%s: %zu letters\n", image_path, dataset->size);
 	} else {
-		warnx("%s: cannot build the dataset", image_path);
+		warnx("%s: skipped, cannot build its dataset", image_path);
 	}
 	return dataset;
 }
@@ -133,37 +171,72 @@ static void print_results(double rate, const size_t *correct,
 }
 
 int main(int argc, char **argv) {
-	if (argc > 5) {
-		errx(EXIT_FAILURE, "usage: %s [hidden_size] [epochs] "
-				   "[learning_rate] [batch_size]",
-		     argv[0]);
+	size_t hidden_size = LETTER_HIDDEN_SIZE;
+	size_t epochs = DEFAULT_EPOCHS;
+	double learning_rate = DEFAULT_LEARNING_RATE;
+	size_t batch_size = DEFAULT_BATCH_SIZE;
+
+	int option;
+	while ((option = getopt(argc, argv, "n:e:r:b:h")) != -1) {
+		switch (option) {
+		case 'n':
+			hidden_size = parse_size(optarg, "hidden_size");
+			break;
+		case 'e':
+			epochs = parse_size(optarg, "epochs");
+			break;
+		case 'r':
+			learning_rate = parse_rate(optarg);
+			break;
+		case 'b':
+			batch_size = parse_size(optarg, "batch_size");
+			break;
+		case 'h':
+			usage(argv[0], EXIT_SUCCESS);
+			break;
+		default:
+			usage(argv[0], EXIT_FAILURE);
+		}
 	}
-	size_t hidden_size = argc > 1 ? parse_size(argv[1], "hidden_size")
-				      : LETTER_HIDDEN_SIZE;
-	size_t epochs = argc > 2 ? parse_size(argv[2], "epochs")
-				 : DEFAULT_EPOCHS;
-	double learning_rate =
-	    argc > 3 ? parse_rate(argv[3]) : DEFAULT_LEARNING_RATE;
-	size_t batch_size = argc > 4 ? parse_size(argv[4], "batch_size")
-				     : DEFAULT_BATCH_SIZE;
+
+	// the arguments left after the options are the images
+	char **images = argv + optind;
+	size_t nb_images = (size_t)(argc - optind);
+	if (nb_images == 0) {
+		images = default_images;
+		nb_images = NB_DEFAULT_IMAGES;
+	}
 
 	// same seed every run, so that two trainings can be compared
 	srand(SEED);
 
-	Dataset *parts[NB_IMAGES] = {NULL};
-	int failed = 0;
-	for (size_t i = 0; i < NB_IMAGES && !failed; i++) {
-		parts[i] = image_dataset(images[i], label_files[i]);
-		failed = parts[i] == NULL;
+	// an image that fails is skipped, the others are still used
+	Dataset **parts = malloc(nb_images * sizeof(Dataset *));
+	if (!parts) {
+		errx(EXIT_FAILURE, "cannot allocate the datasets");
 	}
-	Dataset *dataset = failed ? NULL : dataset_concat(parts, NB_IMAGES);
-	for (size_t i = 0; i < NB_IMAGES; i++) {
-		dataset_free(parts[i]);
+	size_t nb_parts = 0;
+	for (size_t i = 0; i < nb_images; i++) {
+		Dataset *part = image_dataset(images[i]);
+		if (part) {
+			parts[nb_parts++] = part;
+		}
 	}
 	IMG_Quit();
+	if (nb_parts == 0) {
+		free(parts);
+		errx(EXIT_FAILURE, "no usable image, nothing to train on");
+	}
+
+	Dataset *dataset = dataset_concat(parts, nb_parts);
+	for (size_t i = 0; i < nb_parts; i++) {
+		dataset_free(parts[i]);
+	}
+	free(parts);
 	if (!dataset) {
 		errx(EXIT_FAILURE, "cannot build the training dataset");
 	}
+	printf("Training on %zu of the %zu images\n", nb_parts, nb_images);
 
 	NeuralNetwork *network = neural_network_create(
 	    LETTER_INPUT_SIZE, hidden_size, LETTER_OUTPUT_SIZE);
