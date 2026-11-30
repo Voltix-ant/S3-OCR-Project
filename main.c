@@ -3,6 +3,7 @@
 #include "common/src/matrix.h"
 #include "analysis/src/analysis.h"
 #include "analysis/src/debug_draw.h"
+#include "analysis/src/deskew.h"
 #include "neural_network/src/letters.h"
 #include "neural_network/src/neural_save.h"
 
@@ -55,20 +56,21 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 
+    // Create a surface for the display
+    SDL_Surface *display_img = SDL_DuplicateSurface(og_img);
+	// Application of the pretreatment functions
+	grayscale(og_img); // not binarised for better rotation
+    save_result(og_img,"1-grayscale.png");
+	gaussian_blur(og_img);
+    save_result(og_img,"2-gaussian_blur.png");
 	SDL_Surface *res_img = NULL; // no result yet
 
 	// VIEW MODE: preview mode = 0, result mode = 1
 	int view_mode = 0;
 
-	// Application of the pretreatment functions
-	grayscale(og_img);
-	gaussian_blur(og_img);
-	adaptive_threshold(og_img);
-	denoise_binarized(og_img);
-
 	// Creation of the rendering texture
-	SDL_Texture *og_tex = SDL_CreateTextureFromSurface(renderer, og_img);
-	if (!og_tex)
+	SDL_Texture *display_tex = SDL_CreateTextureFromSurface(renderer, display_img);
+	if (!display_tex)
 	{
 		printf("Error: couldn't create image texture\n");
     	terminate(window, renderer);
@@ -89,30 +91,35 @@ int main(int argc, char *argv[])
 
     // Retrieving image dimensions
     int img_w, img_h;
-    SDL_QueryTexture(og_tex, NULL, NULL, &img_w, &img_h);
+    SDL_QueryTexture(display_tex, NULL, NULL, &img_w, &img_h);
 
 	// Creating all the interface's buttons
-	int nb_buttons = 4;
+	int nb_buttons = 5;
 	Button buttons[nb_buttons];
 	// "Save image" button
 	buttons[0].is_active = 0; // Saving an image can only be done after analysis
 	buttons[0].is_hovered = 0;
 	buttons[0].text = IMG_LoadTexture(renderer, "ui/assets/save_image.png");
 
-	// "Start analysis" button
+	// "Auto rotate" button
 	buttons[1].is_active = 1;
 	buttons[1].is_hovered = 0;
-	buttons[1].text = IMG_LoadTexture(renderer, "ui/assets/start_analysis.png");
+	buttons[1].text = IMG_LoadTexture(renderer, "ui/assets/auto_rotate.png");
+
+	// "Start analysis" button
+	buttons[2].is_active = 1;
+	buttons[2].is_hovered = 0;
+	buttons[2].text = IMG_LoadTexture(renderer, "ui/assets/start_analysis.png");
 
 	// "Switch to preview" button
-	buttons[2].is_active = 0;
-	buttons[2].is_hovered = 0;
-	buttons[2].text = IMG_LoadTexture(renderer, "ui/assets/preview.png");
-
-	// "Switch to result" button
 	buttons[3].is_active = 0;
 	buttons[3].is_hovered = 0;
-	buttons[3].text = IMG_LoadTexture(renderer, "ui/assets/result.png");
+	buttons[3].text = IMG_LoadTexture(renderer, "ui/assets/preview.png");
+
+	// "Switch to result" button
+	buttons[4].is_active = 0;
+	buttons[4].is_hovered = 0;
+	buttons[4].text = IMG_LoadTexture(renderer, "ui/assets/result.png");
 
 	update_buttons_pos(buttons, panel, preview); // initialize button positions
 
@@ -165,15 +172,34 @@ int main(int argc, char *argv[])
 						printf("Saved result to \"result.png\".\n");
 					}
 				}
-			}
-			else if (btn_index == 1) // START ANALYSIS
+			} else if (btn_index == 1) // AUTO ROTATE
+            {
+                SDL_Surface *auto_rot = SDL_DuplicateSurface(og_img);
+                adaptive_threshold(auto_rot);
+                denoise_binarized(auto_rot);
+                
+                struct matrix *mat = surface_to_matrix(auto_rot);
+
+                // determine deskew angle (between -45° and 45°)
+                double deskew_angle = find_deskew_angle(mat);
+                printf("Deskew angle : %.2f\n",deskew_angle);
+                // Apply to the slider
+                slider.angle = deskew_angle*-1;
+                destroy_matrix(mat);
+	            SDL_FreeSurface(auto_rot);
+
+			} else if (btn_index == 2) // START ANALYSIS
 			{
 				// Rotate the surface
                 SDL_Surface *rot = rotate_surface(og_img, slider.angle);
+
+                save_result(rot,"3-rotation.png");
+                adaptive_threshold(rot);
+                denoise_binarized(rot);
                 // Translate it to a matrix
                 struct matrix *mat = surface_to_matrix(rot);
                 // Save an image of the rotated version
-                save_result(rot,"rotation.png");
+                save_result(rot,"4-binarized.png");
 
                 // run analysis
                 struct analysis *a = analysis_run(mat);
@@ -219,7 +245,6 @@ int main(int argc, char *argv[])
 				view_mode = 1;
 			}
 		}
-
 		// RENDERING
 		// NOTE: remember to get the current window size
 		// to adapt the rendering scales
@@ -243,7 +268,7 @@ int main(int argc, char *argv[])
 			SDL_RenderSetClipRect(renderer, &preview);
 			SDL_RenderCopyEx(
 				renderer,
-				og_tex,
+				display_tex,
 				NULL,
 				&fitted_preview,
 				(double)slider.angle,
@@ -265,9 +290,10 @@ int main(int argc, char *argv[])
     }
 
 	for (int i = 0; i < nb_buttons; i++) SDL_DestroyTexture(buttons[i].text);
-	SDL_DestroyTexture(og_tex);
+	SDL_DestroyTexture(display_tex);
 	SDL_DestroyTexture(res_tex);
 	IMG_Quit();
+	SDL_FreeSurface(display_img);
 	SDL_FreeSurface(og_img);
 	SDL_FreeSurface(res_img);
 	neural_network_destroy(letter_network);

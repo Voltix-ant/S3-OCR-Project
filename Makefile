@@ -64,7 +64,7 @@ train: $(COMMON_OBJ) $(NEURAL_NETWORK_SRC:.c=.o) $(TRAIN_MAIN:.c=.o) \
 	$(CC) $^ -o train $(CFLAGS) $(LIBFLAGS)
 
 solver: $(COMMON_OBJ) $(SOLVER_OBJ)
-	$(CC) $^ -o solver $(CFLAGS) $(LIBFLAGS)
+	$(CC) $^ -o solver_test $(CFLAGS) $(LIBFLAGS)
 
 render: $(COMMON_OBJ) $(RENDER_OBJ)
 	$(CC) $^ -o render_test $(CFLAGS) $(LIBFLAGS)
@@ -80,7 +80,7 @@ clean:
 	$(RM) $(NEURAL_NETWORK_OBJ) neural_network_test
 	$(RM) $(TRAIN_MAIN:.c=.o) train
 	# solver :
-	$(RM) $(SOLVER_OBJ) solver
+	$(RM) $(SOLVER_OBJ) solver_test
 	# ui :
 	$(RM) $(UI_OBJ)
 	# pretreatment
