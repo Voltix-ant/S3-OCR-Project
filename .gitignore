@@ -8,9 +8,10 @@ solver_test
 detec_steps/
 steps/
 
-# neural network saves (the trained letter weights are kept for the demo):
+# neural network saves (only the 64 and 128 letter networks are kept):
 neural_network/saves/*.txt
-!neural_network/saves/letters.txt
+!neural_network/saves/letters_64.txt
+!neural_network/saves/letters_128.txt
 
 # solver:
 /solver

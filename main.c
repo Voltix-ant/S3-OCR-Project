@@ -4,6 +4,8 @@
 #include "analysis/src/analysis.h"
 #include "analysis/src/debug_draw.h"
 #include "analysis/src/deskew.h"
+#include "neural_network/src/letters.h"
+#include "neural_network/src/neural_save.h"
 
 
 int main(int argc, char *argv[])
@@ -79,6 +81,13 @@ int main(int argc, char *argv[])
 	SDL_Texture *res_tex = NULL;
 	int res_w = 0;
 	int res_h = 0;
+
+	// Letter recognition network (NULL: every letter is recognized as '?')
+	NeuralNetwork *letter_network =
+		neural_network_load(LETTER_NETWORK_PATH);
+	if (!letter_network)
+		printf("Warning: cannot load %s, letter recognition disabled\n",
+		       LETTER_NETWORK_PATH);
 
     // Retrieving image dimensions
     int img_w, img_h;
@@ -287,6 +296,7 @@ int main(int argc, char *argv[])
 	SDL_FreeSurface(display_img);
 	SDL_FreeSurface(og_img);
 	SDL_FreeSurface(res_img);
+	neural_network_destroy(letter_network);
     terminate(window, renderer);
 
     return 0;
