@@ -10,9 +10,10 @@
 
 int main(int argc, char *argv[])
 {
-	if (argc < 2 || argc > 2)
+	if (argc < 2 || argc > 3)
 	{
-			printf("Usage: ./ocr [filepath]\n");
+			printf("Usage: ./ocr image_path [network_path]\n");
+			printf("Default network: %s\n", LETTER_NETWORK_PATH);
 			return 1;
 	}
 
@@ -82,12 +83,25 @@ int main(int argc, char *argv[])
 	int res_w = 0;
 	int res_h = 0;
 
-	// Letter recognition network (NULL: every letter is recognized as '?')
-	NeuralNetwork *letter_network =
-		neural_network_load(LETTER_NETWORK_PATH);
+	// Letter recognition network, given as the 2nd argument or the default
+	// one (NULL: every letter is recognized as '?')
+	const char *network_path = argc > 2 ? argv[2] : LETTER_NETWORK_PATH;
+	NeuralNetwork *letter_network = neural_network_load(network_path);
+	if (letter_network &&
+	    (letter_network->input_size != LETTER_INPUT_SIZE ||
+	     letter_network->output_size != LETTER_OUTPUT_SIZE))
+	{
+		// e.g. xnor.txt: a valid network, but not a letter network
+		printf("Warning: %s is not a letter network\n", network_path);
+		neural_network_destroy(letter_network);
+		letter_network = NULL;
+	}
 	if (!letter_network)
 		printf("Warning: cannot load %s, letter recognition disabled\n",
-		       LETTER_NETWORK_PATH);
+		       network_path);
+	else
+		printf("Letter network loaded from %s (%zu hidden neurons)\n",
+		       network_path, letter_network->hidden_size);
 
     // Retrieving image dimensions
     int img_w, img_h;
