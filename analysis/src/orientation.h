@@ -3,8 +3,11 @@
 
 #include <stdlib.h>
 #include "components.h"
+#include "analysis.h"
+#include "neural_network/src/letters.h"
+#include "neural_network/src/neural_save.h"
 
-double median_letter_aspect(struct matrix *m);
-int is_text_sideways(struct matrix *m);
+int find_orientation(NeuralNetwork *net, const struct analysis *a);
+double normalize_angle(double angle);
 
 #endif

@@ -3,10 +3,13 @@
 #include "common/src/matrix.h"
 #include "analysis/src/analysis.h"
 #include "analysis/src/debug_draw.h"
+
+// Automatic rotation :
 #include "analysis/src/deskew.h"
+#include "analysis/src/orientation.h"
+
 #include "neural_network/src/letters.h"
 #include "neural_network/src/neural_save.h"
-
 
 int main(int argc, char *argv[])
 {
@@ -16,6 +19,7 @@ int main(int argc, char *argv[])
 			printf("Default network: %s\n", LETTER_NETWORK_PATH);
 			return 1;
 	}
+
 
     // App window and renderer creation
     SDL_Window *window = NULL;
@@ -199,8 +203,28 @@ int main(int argc, char *argv[])
                 printf("Deskew angle : %.2f\n",deskew_angle);
                 // Apply to the slider
                 slider.angle = deskew_angle*-1;
+
+                // rotate the deskew angle to check the orientation :
+                SDL_Surface *auto_rot2 = rotate_surface(og_img, slider.angle);
+                adaptive_threshold(auto_rot2);
+                // denoise_binarized(auto_rot2);
+                // Translate it to a matrix
+                struct matrix *mat2 = surface_to_matrix(auto_rot2);
+                
+                
+                // Analysis for text orientation
+                struct analysis *a = analysis_run(mat2);
+                if (!a) {
+                    errx(1,"Analysis failed...");
+                }
+                int orientation = find_orientation(letter_network,a);
+				slider.angle = normalize_angle(slider.angle-90.0*orientation);
+
+                analysis_destroy(a);
                 destroy_matrix(mat);
+                destroy_matrix(mat2);
 	            SDL_FreeSurface(auto_rot);
+	            SDL_FreeSurface(auto_rot2);
 
 			} else if (btn_index == 2) // START ANALYSIS
 			{
