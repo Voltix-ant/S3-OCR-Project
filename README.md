@@ -301,3 +301,49 @@ This module is used to generate the final image with the found words highlighted
 |---|---|
 | `draw_solution(s, a, words, nb_words)` | Draw the solution on the surface `s` which must be oriented same as the surface used for the analysis `a`. It neads a list `words` of `struct found_word` defined in `common/src/word_result.h`, it also needs the size `nb_words` of the list |
 
+## Link module
+
+This module connects the analysis, the neural network and the solver. It is
+called in `main.c` when the "Start analysis" button is pressed, once the image
+has been rotated and analysed.
+
+### Usage
+
+1. Include the header `link/src/link.h`.
+2. Call `solve_analysis(a, net, &nb_words)` with the result of `analysis_run`
+   and the letter network loaded by `main.c`.
+3. Give the returned list to `draw_solution`.
+4. Free the list with `free()`.
+
+### Functions
+
+| Function | Description |
+|---|---|
+| `solve_analysis(a, net, &nb_words)` | Recognizes the grid and the words with the network, solves every word and returns a list of `struct found_word` of size `nb_words`, or `NULL` on error |
+
+### Steps
+
+1. Every letter of the grid (`analysis_grid_letter`) is given to
+   `letter_recognize`, then its 28x28 matrix is destroyed.
+2. The grid is written to a temporary file `grid_tmp.txt`, one row of
+   uppercase letters per line, then loaded with `get_grid` and deleted.
+3. Every word of the word list (`analysis_word_letter`) is recognized the same
+   way.
+4. `solve` is called for each word, and each result is printed in the
+   terminal: `WORD : (x0,y0)(x1,y1)` or `WORD : Not found`.
+5. The strings, the word list and the grid are freed before returning.
+
+### Things to know
+
+- **Same order as the analysis.** The list has one `struct found_word` per word
+  of `analysis_nb_words(a)`: `words[i]` is the result of the word of index `i`,
+  which is what `draw_solution` expects.
+- **Fields.** `found` is `1` if the word was found, `0` otherwise. `r1`, `c1`
+  are the row and column of the first letter, `r2`, `c2` those of the last
+  letter.
+- **Without network.** If the network could not be loaded, every letter is
+  recognized as `'?'`: words made only of `'?'` are then reported as found.
+- **Build.** The sources are in `link/src/` and are compiled with the whole
+  project (`LINK_SRC` in the `Makefile`). They use the analysis, the neural
+  network and the solver, so they are not part of the test targets of each
+  module.

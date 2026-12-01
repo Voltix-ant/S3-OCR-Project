@@ -10,6 +10,8 @@
 
 #include "neural_network/src/letters.h"
 #include "neural_network/src/neural_save.h"
+#include "link/src/link.h"
+#include "render/src/solution_image.h"
 
 int main(int argc, char *argv[])
 {
@@ -246,8 +248,11 @@ int main(int argc, char *argv[])
                 }
                 // Save debug images
                 analysis_save_debug(a, rot);
-                
-				// TODO here: call the function that draws the resulting image 
+				size_t nb_words = 0;
+				struct found_word *words = solve_analysis(a,
+					letter_network, &nb_words);
+				draw_solution(rot, a, words, nb_words);
+				free(words);
 
 				SDL_FreeSurface(res_img);
 				res_img = rot;

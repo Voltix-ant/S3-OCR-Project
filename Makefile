@@ -39,10 +39,13 @@ RENDER_MAIN = render/src/render_main.c
 RENDER_SRC  = $(filter-out $(RENDER_MAIN),$(wildcard render/src/*.c))
 RENDER_OBJ  = $(RENDER_MAIN:.c=.o) $(RENDER_SRC:.c=.o) $(ANALYSIS_SRC:.c=.o)
 
+# Link files (analysis + neural network + solver) :
+LINK_SRC = $(wildcard link/src/*.c)
+
 # Whole project :
 EXEC_NAME = ocr
 SRC = main.c $(COMMON_SRC) $(ANALYSIS_SRC) $(NEURAL_NETWORK_SRC) \
-	  $(PRETREATMENT_SRC) $(UI_SRC) $(SOLVER_SRC) $(RENDER_SRC)
+	  $(PRETREATMENT_SRC) $(UI_SRC) $(SOLVER_SRC) $(RENDER_SRC) $(LINK_SRC)
 OBJ = $(SRC:.c=.o)
 
 all: $(OBJ)
@@ -87,6 +90,8 @@ clean:
 	$(RM) $(PRETREATMENT_OBJ)
 	# render
 	$(RM) $(RENDER_OBJ) render_test
+	# link
+	$(RM) $(LINK_SRC:.c=.o)
 	# result
 	$(RM) -f result.png
 
