@@ -170,9 +170,15 @@ neural_network_destroy(net);
 | `letter_from_output(output)` | Letter with the highest of the 26 outputs |
 | `letter_evaluate(net, dataset, correct, total)` | Recognition rate on a dataset (0 to 1), and per letter if `correct` and `total` are not `NULL` |
 
-- `LETTER_NETWORK_PATH` (in `letters.h`) is the network used by the
-  application. The path is relative: run the application from the repository
-  root.
+- `LETTER_NETWORK_PATH` (in `letters.h`) is the network loaded by default by
+  the application. Another trained network can be given as second argument:
+
+  ```sh
+  ./ocr img_test/lvl1-img1.png                                   # default
+  ./ocr img_test/lvl1-img1.png neural_network/saves/letters_64.txt
+  ```
+
+  The paths are relative: run the application from the repository root.
 - If the file cannot be loaded, the application prints a warning and keeps
   running: every letter is then recognized as `'?'`.
 
