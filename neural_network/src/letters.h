@@ -6,7 +6,7 @@
 
 #define LETTER_SIDE 28
 #define LETTER_INPUT_SIZE (LETTER_SIDE * LETTER_SIDE)
-#define LETTER_HIDDEN_SIZE 300
+#define LETTER_HIDDEN_SIZE 128
 #define LETTER_OUTPUT_SIZE 26
 
 // Network loaded by the application. (run it from the repository root)

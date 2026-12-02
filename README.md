@@ -194,7 +194,7 @@ make train
 ./train -h                                        # help
 ```
 
-Default values: 300 hidden neurons, 30 epochs, learning rate 0.5, batches of
+Default values: 128 hidden neurons, 30 epochs, learning rate 0.5, batches of
 16. Each image needs its labels in a `.txt` file of the same name
 (`img_test/lvl1-img2.png` → `img_test/lvl1-img2.txt`). Without image, the
 three level 1 images of `img_test/` are used. The program:
