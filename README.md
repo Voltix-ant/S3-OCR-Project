@@ -187,18 +187,22 @@ neural_network_destroy(net);
 ```sh
 make train
 ./train [-n hidden_size] [-e epochs] [-r learning_rate] [-b batch_size] \
-        [image.png ...]                     # run from the repository root
+        [-t test.png,test2.png] [image.png ...]   # run from the repository root
 ./train -n 64 img_test/lvl1-img2.png img_test/lvl1-img3.png
-./train -h                                  # help
+./train -n 64 -t img_test/lvl2-img2.png img_test/lvl1-img*.png \
+        img_test/lvl2-img1.png
+./train -h                                        # help
 ```
 
-Default values: 300 hidden neurons, 30 epochs, learning rate 0.5, batches of
+Default values: 128 hidden neurons, 30 epochs, learning rate 0.5, batches of
 16. Each image needs its labels in a `.txt` file of the same name
 (`img_test/lvl1-img2.png` → `img_test/lvl1-img2.txt`). Without image, the
 three level 1 images of `img_test/` are used. The program:
 
 1. loads each image and applies the same pretreatment as `main.c`
-   (grayscale, gaussian blur, adaptive threshold, denoise);
+   (grayscale, gaussian blur, straightening like the "Auto rotate" button,
+   adaptive threshold, denoise). The orientation step of "Auto rotate"
+   (upside-down grids) is not done, as it needs the network being trained;
 2. runs the analysis on it and builds one example per letter of the grid,
    labelled by its `.txt` file. An image that cannot be opened, has no valid
    label file or whose grid does not match its labels is skipped with a
@@ -207,8 +211,13 @@ three level 1 images of `img_test/` are used. The program:
    random seed is fixed, so two runs with the same arguments give the same
    result);
 4. prints the training time, the recognition rate on the training data and
-   the rate of every letter;
+   the rate of every letter, then the same for each test image given with
+   `-t` (comma-separated) and for all the test images together;
 5. saves the network to `neural_network/saves/letters_<hidden_size>.txt`.
+
+The test images are never used for the training: their rate shows how the
+network recognizes letters it has never seen, which the rate on the training
+data cannot show. A test image that cannot be used is reported and skipped.
 
 Only `letters_64.txt` and `letters_128.txt` are kept in the repository (see
 `.gitignore`): a 300 neuron network is about 6 MB of text.

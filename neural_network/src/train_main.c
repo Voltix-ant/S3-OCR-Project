@@ -1,4 +1,5 @@
 #include "analysis.h"
+#include "deskew.h"
 #include "dataset.h"
 #include "letters.h"
 #include "neural_save.h"
@@ -29,9 +30,10 @@ static char *default_images[] = {
 static void usage(const char *name, int status) {
 	fprintf(status == EXIT_SUCCESS ? stdout : stderr,
 		"usage: %s [-n hidden_size] [-e epochs] [-r learning_rate] "
-		"[-b batch_size] [image.png ...]\n"
+		"[-b batch_size] [-t test.png,test2.png] [image.png ...]\n"
 		"Each image needs its labels in a .txt file of the same name.\n"
-		"Without image, the level 1 images of img_test/ are used.\n",
+		"Without image, the level 1 images of img_test/ are used.\n"
+		"The test images (-t) are never used for the training.\n",
 		name);
 	exit(status);
 }
@@ -60,6 +62,29 @@ static char *label_path_of(const char *image_path) {
 	return path;
 }
 
+/*
+ * Finds the rotation that straightens a grayscale surface (between -45 and
+ * 45 degrees), with the same steps as the "Auto rotate" button of main.c.
+ * The orientation step of the button is not done: it needs the network that
+ * is being trained. Returns 0 on success, -1 on error.
+ */
+static int deskew_angle(SDL_Surface *surface, double *angle) {
+	SDL_Surface *copy = SDL_DuplicateSurface(surface);
+	if (!copy) {
+		return -1;
+	}
+	adaptive_threshold(copy);
+	denoise_binarized(copy);
+	struct matrix *matrix = surface_to_matrix(copy);
+	SDL_FreeSurface(copy);
+	if (!matrix) {
+		return -1;
+	}
+	*angle = -find_deskew_angle(matrix);
+	destroy_matrix(matrix);
+	return 0;
+}
+
 static struct matrix *load_binarised(const char *path) {
 	SDL_Surface *image = IMG_Load(path);
 	if (!image) {
@@ -78,10 +103,29 @@ static struct matrix *load_binarised(const char *path) {
 	// keep exactly the same steps as main.c
 	grayscale(surface);
 	gaussian_blur(surface);
-	adaptive_threshold(surface);
-	denoise_binarized(surface);
-	struct matrix *matrix = surface_to_matrix(surface);
+
+	// straighten the image like the "Auto rotate" button: the angle is
+	// found on a binarised copy, then the grayscale image is rotated
+	double angle = 0.0;
+	if (deskew_angle(surface, &angle) == -1) {
+		warnx("%s: cannot find the skew angle", path);
+		SDL_FreeSurface(surface);
+		return NULL;
+	}
+	SDL_Surface *rotated = rotate_surface(surface, angle);
 	SDL_FreeSurface(surface);
+	if (!rotated) {
+		warnx("%s: cannot rotate the image", path);
+		return NULL;
+	}
+	if (angle < -0.5 || angle > 0.5) {
+		printf("%s: rotated by %.1f degrees\n", path, angle);
+	}
+
+	adaptive_threshold(rotated);
+	denoise_binarized(rotated);
+	struct matrix *matrix = surface_to_matrix(rotated);
+	SDL_FreeSurface(rotated);
 	return matrix;
 }
 
@@ -127,6 +171,28 @@ static Dataset *image_dataset(const char *image_path) {
 	return dataset;
 }
 
+/*
+ * Splits a comma-separated list of paths ("a.png,b.png") in place.
+ * Returns the array of paths (to free, the strings stay in `list`) and sets
+ * `count`. Empty names are ignored. NULL if the allocation fails.
+ */
+static char **split_paths(char *list, size_t *count) {
+	size_t max = 1;
+	for (const char *c = list; *c; c++) {
+		max += *c == ',';
+	}
+
+	char **paths = malloc(max * sizeof(char *));
+	if (!paths) {
+		return NULL;
+	}
+	*count = 0;
+	for (char *name = strtok(list, ","); name; name = strtok(NULL, ",")) {
+		paths[(*count)++] = name;
+	}
+	return paths;
+}
+
 static size_t parse_size(const char *text, const char *name) {
 	char *end = NULL;
 	unsigned long value = strtoul(text, &end, 10);
@@ -148,13 +214,14 @@ static double parse_rate(const char *text) {
 	return value;
 }
 
-static void print_results(double rate, const size_t *correct,
-			  const size_t *total, size_t size) {
+static void print_results(const char *title, double rate,
+			  const size_t *correct, const size_t *total,
+			  size_t size) {
 	size_t recognized = 0;
 	for (int k = 0; k < LETTER_OUTPUT_SIZE; k++) {
 		recognized += correct[k];
 	}
-	printf("\nRecognition on the training data: %.2f %% (%zu/%zu)\n",
+	printf("\nRecognition on %s: %.2f %% (%zu/%zu)\n", title,
 	       rate * 100.0, recognized, size);
 	printf("\nLetter  recognized  rate\n");
 
@@ -170,14 +237,66 @@ static void print_results(double rate, const size_t *correct,
 	}
 }
 
+/* Warns if a test image is also used for the training. */
+static void warn_if_training(const char *test, char **images, size_t count) {
+	for (size_t i = 0; i < count; i++) {
+		if (strcmp(test, images[i]) == 0) {
+			warnx("%s is also a training image: its test result "
+			      "means nothing",
+			      test);
+		}
+	}
+}
+
+/*
+ * Evaluates the network on every test image (tests[i] is NULL if the image
+ * could not be used), then on all of them together if there are several.
+ */
+static void evaluate_tests(NeuralNetwork *network, char **paths,
+			   Dataset **tests, size_t count) {
+	size_t correct[LETTER_OUTPUT_SIZE];
+	size_t total[LETTER_OUTPUT_SIZE];
+	Dataset **valid = malloc(count * sizeof(Dataset *));
+	size_t nb_valid = 0;
+
+	for (size_t i = 0; i < count; i++) {
+		if (!tests[i]) {
+			warnx("test image %s: skipped, it could not be used",
+			      paths[i]);
+			continue;
+		}
+		if (valid) {
+			valid[nb_valid++] = tests[i];
+		}
+		double rate =
+		    letter_evaluate(network, tests[i], correct, total);
+		char title[512];
+		snprintf(title, sizeof(title), "the test image %s", paths[i]);
+		print_results(title, rate, correct, total, tests[i]->size);
+	}
+
+	if (nb_valid > 1) {
+		Dataset *all = dataset_concat(valid, nb_valid);
+		if (all) {
+			double rate =
+			    letter_evaluate(network, all, correct, total);
+			print_results("all the test images", rate, correct,
+				      total, all->size);
+			dataset_free(all);
+		}
+	}
+	free(valid);
+}
+
 int main(int argc, char **argv) {
 	size_t hidden_size = LETTER_HIDDEN_SIZE;
 	size_t epochs = DEFAULT_EPOCHS;
 	double learning_rate = DEFAULT_LEARNING_RATE;
 	size_t batch_size = DEFAULT_BATCH_SIZE;
+	char *test_list = NULL;
 
 	int option;
-	while ((option = getopt(argc, argv, "n:e:r:b:h")) != -1) {
+	while ((option = getopt(argc, argv, "n:e:r:b:t:h")) != -1) {
 		switch (option) {
 		case 'n':
 			hidden_size = parse_size(optarg, "hidden_size");
@@ -190,6 +309,9 @@ int main(int argc, char **argv) {
 			break;
 		case 'b':
 			batch_size = parse_size(optarg, "batch_size");
+			break;
+		case 't':
+			test_list = optarg;
 			break;
 		case 'h':
 			usage(argv[0], EXIT_SUCCESS);
@@ -222,7 +344,24 @@ int main(int argc, char **argv) {
 			parts[nb_parts++] = part;
 		}
 	}
+
+	// test datasets, built now so that their warnings come first
+	char **test_paths = NULL;
+	size_t nb_tests = 0;
+	Dataset **tests = NULL;
+	if (test_list) {
+		test_paths = split_paths(test_list, &nb_tests);
+		tests = calloc(nb_tests > 0 ? nb_tests : 1, sizeof(Dataset *));
+		if (!test_paths || !tests) {
+			errx(EXIT_FAILURE, "cannot allocate the tests");
+		}
+		for (size_t i = 0; i < nb_tests; i++) {
+			warn_if_training(test_paths[i], images, nb_images);
+			tests[i] = image_dataset(test_paths[i]);
+		}
+	}
 	IMG_Quit();
+
 	if (nb_parts == 0) {
 		free(parts);
 		errx(EXIT_FAILURE, "no usable image, nothing to train on");
@@ -259,7 +398,12 @@ int main(int argc, char **argv) {
 	size_t correct[LETTER_OUTPUT_SIZE];
 	size_t total[LETTER_OUTPUT_SIZE];
 	double rate = letter_evaluate(network, dataset, correct, total);
-	print_results(rate, correct, total, dataset->size);
+	print_results("the training data", rate, correct, total,
+		      dataset->size);
+
+	if (test_list) {
+		evaluate_tests(network, test_paths, tests, nb_tests);
+	}
 
 	// one file per hidden size, e.g. letters_64.txt
 	char save_path[64];
@@ -271,6 +415,11 @@ int main(int argc, char **argv) {
 		printf("\nNetwork saved to %s\n", save_path);
 	}
 
+	for (size_t i = 0; i < nb_tests; i++) {
+		dataset_free(tests[i]);
+	}
+	free(tests);
+	free(test_paths);
 	neural_network_destroy(network);
 	dataset_free(dataset);
 	return EXIT_SUCCESS;
