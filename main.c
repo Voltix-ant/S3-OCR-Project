@@ -202,14 +202,14 @@ int main(int argc, char *argv[])
 
                 // determine deskew angle (between -45° and 45°)
                 double deskew_angle = find_deskew_angle(mat);
-                printf("Deskew angle : %.2f\n",deskew_angle);
+                // printf("Deskew angle : %.2f\n",deskew_angle);
                 // Apply to the slider
                 slider.angle = deskew_angle*-1;
 
                 // rotate the deskew angle to check the orientation :
                 SDL_Surface *auto_rot2 = rotate_surface(og_img, slider.angle);
                 adaptive_threshold(auto_rot2);
-                // denoise_binarized(auto_rot2);
+                denoise_binarized(auto_rot2);
                 // Translate it to a matrix
                 struct matrix *mat2 = surface_to_matrix(auto_rot2);
                 
