@@ -221,15 +221,50 @@ network recognizes letters it has never seen, which the rate on the training
 data cannot show. A test image that cannot be used is reported and skipped.
 
 Only `letters_64.txt` and `letters_128.txt` are kept in the repository (see
-`.gitignore`): a 300 neuron network is about 6 MB of text.
+`.gitignore`): a 300 neuron network is about 6 MB of text. Both are trained on
+the three level 1 images; the application loads `letters_128.txt` by default.
 
 If the pretreatment of `main.c` changes, `train_main.c` must be changed in the
 same way, otherwise the network learns on letters that the application will
 never see.
 
+### Training and test images
+
+| Folder | Content | Use |
+|---|---|---|
+| `img_training_dataset/` | `lvl1-img1`, `lvl1-img2`, `lvl1-img3`, `lvl2-img1` | Training only |
+| `img_test/` | `lvl2-img2` (with its `.txt`) | Test only (`-t`) |
+
+- An image is either a training image or a test image, never both: a test
+  image used for the training would give a meaningless result (`train` warns
+  about it).
+- `lvl2-img1` is skipped with a warning as long as the analysis does not find
+  its grid; it will be used as soon as the segmentation of the level 2
+  images works.
+- To add a training image, put it in `img_training_dataset/` with its `.txt`.
+  Keep the repository light: only images that bring new fonts or noise.
+
+### Results (cross-validation on the level 1 images)
+
+Each level 1 image is used once as test image, the network being trained on
+the two others (`-e 30 -r 0.5 -b 16`, fixed seed). The three images have
+different fonts, so the test rate measures letters of a font never seen.
+
+| Hidden neurons | Test img1 (289) | Test img2 (144) | Test img3 (224) | All (657) | Training time |
+|---|---|---|---|---|---|
+| 64 | 98.27 % | 90.28 % | 96.43 % | 95.89 % | 4.0 s |
+| 128 | 98.96 % | 91.67 % | 96.43 % | 96.50 % | 8.2 s |
+| 192 | 98.96 % | 92.36 % | 96.43 % | 96.65 % | 12.2 s |
+| 256 | 98.96 % | 91.67 % | 96.43 % | 96.50 % | 15.7 s |
+
+The rate on the training data is 100 % in every case. Beyond 128 neurons the
+test rate does not improve (1 letter of 657) while the training time keeps
+growing: 128 is the default size. `lvl1-img2`, whose bold rounded font is the
+furthest from the others, is the hardest to recognize.
+
 ### Label files
 
-Each image `<name>.png` of `img_training_dataset/` has a `<name>.txt` file
+Each training or test image `<name>.png` has a `<name>.txt` file next to it
 with the letters of its grid: one line per row of the grid, every row with
 the same number of letters.
 
