@@ -188,16 +188,17 @@ neural_network_destroy(net);
 make train
 ./train [-n hidden_size] [-e epochs] [-r learning_rate] [-b batch_size] \
         [-t test.png,test2.png] [image.png ...]   # run from the repository root
-./train -n 64 img_test/lvl1-img2.png img_test/lvl1-img3.png
-./train -n 64 -t img_test/lvl2-img2.png img_test/lvl1-img*.png \
-        img_test/lvl2-img1.png
+./train -n 64 img_training_dataset/lvl1-img2.png \
+        img_training_dataset/lvl1-img3.png
+./train -n 64 -t img_test/lvl2-img2.png img_training_dataset/*.png
 ./train -h                                        # help
 ```
 
 Default values: 128 hidden neurons, 30 epochs, learning rate 0.5, batches of
 16. Each image needs its labels in a `.txt` file of the same name
-(`img_test/lvl1-img2.png` → `img_test/lvl1-img2.txt`). Without image, the
-three level 1 images of `img_test/` are used. The program:
+(`img_training_dataset/lvl1-img2.png` → `img_training_dataset/lvl1-img2.txt`).
+Without image, the three level 1 images of `img_training_dataset/` are used.
+The program:
 
 1. loads each image and applies the same pretreatment as `main.c`
    (grayscale, gaussian blur, straightening like the "Auto rotate" button,
@@ -228,7 +229,7 @@ never see.
 
 ### Label files
 
-Each training image `img_test/<name>.png` has a `img_test/<name>.txt` file
+Each image `<name>.png` of `img_training_dataset/` has a `<name>.txt` file
 with the letters of its grid: one line per row of the grid, every row with
 the same number of letters.
 
