@@ -221,7 +221,8 @@ int main(int argc, char *argv[])
                     errx(1,"Analysis failed...");
                 }
                 int orientation = find_orientation(letter_network,a);
-				slider.angle = normalize_angle(slider.angle-90.0*orientation);
+                // printf("%i\n",orientation);
+				slider.angle = normalize_angle(slider.angle+90.0*orientation);
 
                 analysis_destroy(a);
                 destroy_matrix(mat);
