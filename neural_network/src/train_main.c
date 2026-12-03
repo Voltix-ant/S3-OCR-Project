@@ -20,9 +20,9 @@
 
 // images used when none is given on the command line
 static char *default_images[] = {
-    "img_test/lvl1-img1.png",
-    "img_test/lvl1-img2.png",
-    "img_test/lvl1-img3.png",
+    "img_training_dataset/lvl1-img1.png",
+    "img_training_dataset/lvl1-img2.png",
+    "img_training_dataset/lvl1-img3.png",
 };
 #define NB_DEFAULT_IMAGES (sizeof(default_images) / sizeof(*default_images))
 
@@ -32,7 +32,8 @@ static void usage(const char *name, int status) {
 		"usage: %s [-n hidden_size] [-e epochs] [-r learning_rate] "
 		"[-b batch_size] [-t test.png,test2.png] [image.png ...]\n"
 		"Each image needs its labels in a .txt file of the same name.\n"
-		"Without image, the level 1 images of img_test/ are used.\n"
+		"Without image, the level 1 images of img_training_dataset/ "
+		"are used.\n"
 		"The test images (-t) are never used for the training.\n",
 		name);
 	exit(status);
@@ -40,7 +41,7 @@ static void usage(const char *name, int status) {
 
 /*
  * Returns the path of the label file of an image: the same path with the
- * extension replaced by ".txt" (img_test/a.png -> img_test/a.txt).
+ * extension replaced by ".txt" (dir/a.png -> dir/a.txt).
  * The caller frees it. NULL on error.
  */
 static char *label_path_of(const char *image_path) {
