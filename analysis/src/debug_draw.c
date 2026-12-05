@@ -71,5 +71,5 @@ void save_result(SDL_Surface *s, char *filename) {
     char name[120] = "steps/";
     strcat(name,filename);
     if (IMG_SavePNG(s, name) != 0)
-        errx(1, "%s", IMG_GetError());
+        printf("save_result : Couldn't write %s\n",name);
 }
