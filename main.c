@@ -65,11 +65,12 @@ int main(int argc, char *argv[])
 
     // Create a surface for the display
     SDL_Surface *display_img = SDL_DuplicateSurface(og_img);
+    SDL_Surface *work_img = SDL_DuplicateSurface(og_img);
 	// Application of the pretreatment functions
-	grayscale(og_img); // not binarised for better rotation
-    save_result(og_img,"1-grayscale.png");
-	gaussian_blur(og_img);
-    save_result(og_img,"2-gaussian_blur.png");
+	grayscale(work_img); // not binarised for better rotation
+    save_result(work_img,"1-grayscale.png");
+	gaussian_blur(work_img);
+    save_result(work_img,"2-gaussian_blur.png");
 	SDL_Surface *res_img = NULL; // no result yet
 
 	// VIEW MODE: preview mode = 0, result mode = 1
@@ -194,7 +195,7 @@ int main(int argc, char *argv[])
 				}
 			} else if (btn_index == 1) // AUTO ROTATE
             {
-                SDL_Surface *auto_rot = SDL_DuplicateSurface(og_img);
+                SDL_Surface *auto_rot = SDL_DuplicateSurface(work_img);
                 adaptive_threshold(auto_rot);
                 denoise_binarized(auto_rot);
                 
@@ -202,12 +203,16 @@ int main(int argc, char *argv[])
 
                 // determine deskew angle (between -45° and 45°)
                 double deskew_angle = find_deskew_angle(mat);
-                printf("Deskew angle : %.2f\n",deskew_angle);
+                // printf("Deskew angle : %.2f\n",deskew_angle);
                 // Apply to the slider
                 slider.angle = deskew_angle*-1;
+                int mx = slider.axis.x + (
+                    (int)slider.axis.w*(slider.angle+180)/360
+                );
+                slider.cursor.x = mx - slider.cursor.w / 2;
 
                 // rotate the deskew angle to check the orientation :
-                SDL_Surface *auto_rot2 = rotate_surface(og_img, slider.angle);
+                SDL_Surface *auto_rot2 = rotate_surface(work_img, slider.angle);
                 adaptive_threshold(auto_rot2);
                 denoise_binarized(auto_rot2);
                 // Translate it to a matrix
@@ -215,12 +220,19 @@ int main(int argc, char *argv[])
                 
                 
                 // Analysis for text orientation
-                struct analysis *a = analysis_run(mat2);
+                struct analysis *a = analysis_run_quiet(mat2);
                 if (!a) {
                     errx(1,"Analysis failed...");
                 }
                 int orientation = find_orientation(letter_network,a);
-				slider.angle = normalize_angle(slider.angle-90.0*orientation);
+                if (orientation >= 0) {
+				    slider.angle = normalize_angle(
+                            slider.angle + 90.0 * orientation);
+                    int mx = slider.axis.x + (
+                        (int)slider.axis.w*(slider.angle+180)/360
+                    );
+                    slider.cursor.x = mx - slider.cursor.w / 2;
+                }
 
                 analysis_destroy(a);
                 destroy_matrix(mat);
@@ -231,7 +243,7 @@ int main(int argc, char *argv[])
 			} else if (btn_index == 2) // START ANALYSIS
 			{
 				// Rotate the surface
-                SDL_Surface *rot = rotate_surface(og_img, slider.angle);
+                SDL_Surface *rot = rotate_surface(work_img, slider.angle);
 
                 save_result(rot,"3-rotation.png");
                 adaptive_threshold(rot);
@@ -251,11 +263,14 @@ int main(int argc, char *argv[])
 				size_t nb_words = 0;
 				struct found_word *words = solve_analysis(a,
 					letter_network, &nb_words);
-				draw_solution(rot, a, words, nb_words);
-				free(words);
 
 				SDL_FreeSurface(res_img);
-				res_img = rot;
+                res_img = rotate_surface(og_img, slider.angle);
+				
+                draw_solution(res_img, a, words, nb_words);
+				free(words);
+
+                save_result(res_img,"8-result.png");
 				res_w = res_img->w;
 				res_h = res_img->h;
 				SDL_DestroyTexture(res_tex);
@@ -341,6 +356,7 @@ int main(int argc, char *argv[])
 	IMG_Quit();
 	SDL_FreeSurface(display_img);
 	SDL_FreeSurface(og_img);
+	SDL_FreeSurface(work_img);
 	SDL_FreeSurface(res_img);
 	neural_network_destroy(letter_network);
     terminate(window, renderer);

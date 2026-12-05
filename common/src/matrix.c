@@ -46,10 +46,13 @@ void destroy_matrix(struct matrix *m) {
 }
 
 struct matrix *matrix_rotate90(struct matrix *m, int quarter_turns) {
-    /* This function rotate the matrix by quarter_terns*90° clockwise,
-        it destroys the source matrix*/
-    quarter_turns = quarter_turns % 4;
-    if (quarter_turns == 0) return m;
+    /* This function rotates the matrix by quarter_turns * 90° clockwise
+    (a negative value turns counter-clockwise). It destroys the source
+    matrix and returns the rotated one (the same one for a multiple of 4). */
+    quarter_turns %= 4;
+    if (quarter_turns == 0)
+        return m;
+
     struct matrix *res = malloc(sizeof(struct matrix));
     if (!res)
         errx(1, "matrix_rotate90 : Couldn't allocate memory");
@@ -60,18 +63,23 @@ struct matrix *matrix_rotate90(struct matrix *m, int quarter_turns) {
         res->width = m->height;
         res->height = m->width;
     }
-    res->data = calloc(res->height,sizeof(unsigned char *));
+
+    res->data = calloc(res->height, sizeof(*res->data));
+    if (!res->data)
+        errx(1, "matrix_rotate90 : Couldn't allocate memory");
+
     for (size_t y = 0; y < res->height; y++) {
-        res->data[y] = calloc(res->width, sizeof(unsigned char));
+        res->data[y] = calloc(res->width, sizeof(**res->data));
+        if (!res->data[y])
+            errx(1, "matrix_rotate90 : Couldn't allocate memory");
         for (size_t x = 0; x < res->width; x++) {
-            if (quarter_turns == 2) {
-                res->data[y][x] = m->data[res->height-1-y][res->width-1-x];
-            } else {
-                if (quarter_turns == 3)
-                    res->data[y][x] = m->data[x][y];
-                else
-                    res->data[y][x] = m->data[res->width-1-x][res->height-1-y];
-            }
+            if (quarter_turns == 1)          // clockwise
+                res->data[y][x] = m->data[res->width - 1 - x][y];
+            else if (quarter_turns == 2)     // half turn
+                res->data[y][x] = m->data[res->height - 1 - y]
+                                         [res->width - 1 - x];
+            else                             // counter-clockwise
+                res->data[y][x] = m->data[x][res->height - 1 - y];
         }
     }
     destroy_matrix(m);

@@ -39,25 +39,7 @@ struct region_stats compute_region_stats(struct matrix *m, struct Region *r) {
         nb_black += arr->cols[i];
     s.density = (double)nb_black / ((long)width * height);
 
-    // regularity: runs along the axis perpendicular to the last cut_dir
-    const int *counts = (r->cut_dir == CUT_HORIZONTAL) ? arr->cols : arr->rows;
-    int n = (r->cut_dir == CUT_HORIZONTAL) ? width : height;
-
-    int run_count = 0;
-    double sum = 0, sum_sq = 0;
-    int start = -1;
-    for (int i = 0; i <= n; i++) {
-        int black = (i < n) && counts[i] != 0;
-        if (black) {
-            if (start == -1) start = i;
-        } else if (start != -1) {
-            int len = i - start;
-            sum += len;
-            sum_sq += (double)len * len;
-            run_count++;
-            start = -1;
-        }
-    }
+    // Regularity (coefficient of variation of the runs) on both axes
     s.regularity_rows = compute_cv(arr->rows, height, &s.nb_row_runs);
     s.regularity_cols = compute_cv(arr->cols, width,  &s.nb_col_runs);
 
