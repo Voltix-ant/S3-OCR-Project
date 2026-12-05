@@ -209,7 +209,7 @@ int main(int argc, char *argv[])
                 // rotate the deskew angle to check the orientation :
                 SDL_Surface *auto_rot2 = rotate_surface(og_img, slider.angle);
                 adaptive_threshold(auto_rot2);
-                // denoise_binarized(auto_rot2);
+                denoise_binarized(auto_rot2);
                 // Translate it to a matrix
                 struct matrix *mat2 = surface_to_matrix(auto_rot2);
                 
@@ -264,27 +264,30 @@ int main(int argc, char *argv[])
 				// Switching automatically to result mode
 				buttons[0].is_active = 1;
 				buttons[1].is_active = 0;
-				buttons[2].is_active = 1;
-				buttons[3].is_active = 0;
+				buttons[2].is_active = 0;
+				buttons[3].is_active = 1;
+				buttons[4].is_active = 0;
 				view_mode = 1;
 
 				analysis_destroy(a);
 				destroy_matrix(mat);
 			}
-			else if (btn_index == 2) // switch to preview mode
+			else if (btn_index == 3) // switch to preview mode
 			{
 				buttons[0].is_active = 0;
 				buttons[1].is_active = 1;
-				buttons[2].is_active = 0;
-				buttons[3].is_active = 1;
+				buttons[2].is_active = 1;
+				buttons[3].is_active = 0;
+				buttons[4].is_active = 1;
 				view_mode = 0;
 			}
-			else if (btn_index == 3) // switch to result mode
+			else if (btn_index == 4) // switch to result mode
 			{
 				buttons[0].is_active = 1;
 				buttons[1].is_active = 0;
-				buttons[2].is_active = 1;
-				buttons[3].is_active = 0;
+				buttons[2].is_active = 0;
+				buttons[3].is_active = 1;
+				buttons[4].is_active = 0;
 				view_mode = 1;
 			}
 		}
