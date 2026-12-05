@@ -216,13 +216,11 @@ int main(int argc, char *argv[])
                 
                 // Analysis for text orientation
                 struct analysis *a = analysis_run(mat2);
-                if (!a) {
-                    errx(1,"Analysis failed...");
-                }
-                int orientation = find_orientation(letter_network,a);
-				slider.angle = normalize_angle(slider.angle-90.0*orientation);
-
-                analysis_destroy(a);
+                if (a) {
+					int orientation = find_orientation(letter_network,a);
+					slider.angle=normalize_angle(slider.angle-90.0*orientation);
+					analysis_destroy(a);
+				}
                 destroy_matrix(mat);
                 destroy_matrix(mat2);
 	            SDL_FreeSurface(auto_rot);

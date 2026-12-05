@@ -383,10 +383,13 @@ int denoise_binarized(SDL_Surface *surface)
 
             int is_speckle = tail < min_area;
             int is_grid_frame = (bw > w / 4) || (bh > h / 4);
-            int is_line_dash = (bh>4*bw&&bw<=4)||(bw>4*bh&&bh<=4);
-            int is_intersection = (bw > 8 && bh > 8 && density < 0.14);
+            int is_horiz_dash = (bw > 2.5 * bh && bh <= 8);
+            int is_vert_dash  = (bh > 6.5 * bw && bw <= 6) ||
+                                (bh > 2.5 * bw && bw <= 10 && density < 0.45);
+            int is_intersection = (bw > 8 && bh > 8 && density < 0.22);
 
-            if (is_speckle || is_grid_frame || is_line_dash || is_intersection)
+            if (is_speckle || is_grid_frame || is_horiz_dash ||
+                is_vert_dash || is_intersection)
             {
                 for (int i = 0; i < tail; i++)
                 {
