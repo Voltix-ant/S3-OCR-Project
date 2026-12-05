@@ -61,7 +61,9 @@ int grayscale(SDL_Surface *surface)
 			Uint8 r, g, b;
 			SDL_GetRGB(curpixel, surface->format, &r, &g, &b);
 
-			Uint8 gray = (Uint8)(0.299 * r + 0.587 * g + 0.114 * b);
+			Uint8 min_c = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            Uint8 luma = (Uint8)(0.299 * r + 0.587 * g + 0.114 * b);
+            Uint8 gray = (Uint8)((luma + min_c) / 2);
 
 			Uint32 new_pixel = SDL_MapRGB(surface->format, gray, gray, gray);
 			set_pixel(surface, x, y, new_pixel);
@@ -110,7 +112,6 @@ int adaptive_threshold(SDL_Surface *surface)
 
     // Adaptive threshold application
     int half_zone = w / 32;
-    float t = (float)0.10;
     Uint32 white = SDL_MapRGB(surface->format, 255, 255, 255);
     Uint32 black = SDL_MapRGB(surface->format, 0, 0, 0);
 
@@ -143,7 +144,10 @@ int adaptive_threshold(SDL_Surface *surface)
             Uint8 r, g, b;
             SDL_GetRGB(curpixel, surface->format, &r, &g, &b);
 
-            if (r * count < sum * ((double)1.0 - t))
+            double local_mean = (double)sum / count;
+            double min_contrast = 25.0;
+
+            if (r < local_mean * 0.88 && (local_mean - r) >= min_contrast)
             {
                 set_pixel(surface, x, y, black);
             }
@@ -307,60 +311,75 @@ static int is_white(SDL_Surface *surface, int x, int y)
 int denoise_binarized(SDL_Surface *surface)
 {
     /*
-    Applies a filter algorithm to an already binarized image that removes
-    the speckle noise caused by isolated pixels.
+    Uses a BFS algorithm to run through the image and reach every connected
+    component made of black pixels (the speckles) and removes them if their
+    number of black pixels is lower than the specified threshold min_area.
 
-    For each black pixel, the algorithm checks the 16 pixels forming a 2-pixel
-    radius 5x5 square of which it is the center. If all these pixels are
-    white, then the current black pixel is set to white. Otherwise it does not
-    change.
-
-    Returns 0 on success, 1 otherwise.
+    Returns 0 on success and 1 otherwise.
     */
-
-    if (!surface) return 1;
+    if (!surface || surface->format->BytesPerPixel != 4) return 1;
 
     int w = surface->w;
     int h = surface->h;
+    int n = w * h;
 
-    SDL_Surface *copy = SDL_ConvertSurfaceFormat(
-        surface,
-        surface->format->format,
-        0
-    );
-    if (!copy) return 1;
+    int min_area = (w * h) / 40000;
+    if (min_area < 12) min_area = 12;
 
-    for (int y = 2; y < h-2; y++)
+    uint8_t *visited = calloc(n, sizeof(uint8_t));
+    if (!visited) return 1;
+    int *queue = malloc(n * sizeof(int));
+    if (!queue)
     {
-        for (int x = 2; x < w-2; x++)
-        {
-            // check if pixel is already white
-            if (is_white(surface, x, y)) continue;
+        free(visited);
+        return 1;
+    }
 
-            int isolated = 1;
-            for (int d = -2; d <= 2 && isolated; d++)
+    Uint32 white = SDL_MapRGB(surface->format, 255, 255, 255);
+    for (int y = 0; y < h; y++)
+    {
+        for (int x = 0; x < w; x++)
+        {
+            int start = y * w + x;
+            if (visited[start] || is_white(surface, x, y)) continue;
+            int head = 0, tail = 0;
+            queue[tail++] = start;
+            visited[start] = 1;
+
+            while (head < tail)
             {
-                if (!is_white(copy, x+d, y-2) ||
-                    !is_white(copy, x+d, y+2) ||
-                    !is_white(copy, x-2, y+d) ||
-                    !is_white(copy, x+2, y+d))
+                int cur = queue[head++];
+                int cx = cur % w;
+                int cy = cur / w;
+
+                for (int dy = -1; dy <= 1; dy++)
                 {
-                    isolated = 0;
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = cx + dx, ny = cy + dy;
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                        int idx = ny * w + nx;
+                        if (!visited[idx] && !is_white(surface, nx, ny))
+                        {
+                            visited[idx] = 1;
+                            queue[tail++] = idx;
+                        }
+                    }
                 }
             }
-            
-            if (isolated)
+
+            if (tail < min_area)
             {
-                set_pixel(
-                    surface,
-                    x,
-                    y,
-                    SDL_MapRGB(surface->format, 255, 255, 255)
-                );
+                for (int i = 0; i < tail; i++)
+                {
+                    int idx = queue[i];
+                    set_pixel(surface, idx % w, idx / w, white);
+                }
             }
         }
     }
 
-    SDL_FreeSurface(copy);
+    free(visited);
+    free(queue);
     return 0;
 }
