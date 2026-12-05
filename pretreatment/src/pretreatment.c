@@ -312,8 +312,9 @@ int denoise_binarized(SDL_Surface *surface)
 {
     /*
     Uses a BFS algorithm to run through the image and reach every connected
-    component made of black pixels (the speckles) and removes them if their
-    number of black pixels is lower than the specified threshold min_area.
+    component made of black pixels and removes speckles, grid borders, isolated
+    line segments and grid intersections based on area, bounding box dimensions
+    and density.
 
     Returns 0 on success and 1 otherwise.
     */
@@ -345,12 +346,20 @@ int denoise_binarized(SDL_Surface *surface)
             int head = 0, tail = 0;
             queue[tail++] = start;
             visited[start] = 1;
+            int min_x = x;
+            int max_x = x;
+            int min_y = y;
+            int max_y = y;
 
             while (head < tail)
             {
                 int cur = queue[head++];
                 int cx = cur % w;
                 int cy = cur / w;
+                if (cx < min_x) min_x = cx;
+                if (cx > max_x) max_x = cx;
+                if (cy < min_y) min_y = cy;
+                if (cy > max_y) max_y = cy;
 
                 for (int dy = -1; dy <= 1; dy++)
                 {
@@ -368,7 +377,16 @@ int denoise_binarized(SDL_Surface *surface)
                 }
             }
 
-            if (tail < min_area)
+            int bw = max_x - min_x + 1;
+            int bh = max_y - min_y + 1;
+            double density = (double)tail / (bw * bh);
+
+            int is_speckle = tail < min_area;
+            int is_grid_frame = (bw > w / 4) || (bh > h / 4);
+            int is_line_dash = (bh>4*bw&&bw<=4)||(bw>4*bh&&bh<=4);
+            int is_intersection = (bw > 8 && bh > 8 && density < 0.14);
+
+            if (is_speckle || is_grid_frame || is_line_dash || is_intersection)
             {
                 for (int i = 0; i < tail; i++)
                 {
