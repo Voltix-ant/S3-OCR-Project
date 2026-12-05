@@ -45,7 +45,7 @@ void analysis_destroy(struct analysis *a) {
     free(a);
 }
 
-struct analysis *analysis_run(struct matrix *mat) {
+struct analysis *analysis_run_mod(struct matrix *mat, int quiet) {
     struct analysis *a = calloc(1, sizeof(struct analysis));
     if (!a)
         return NULL;
@@ -89,7 +89,8 @@ struct analysis *analysis_run(struct matrix *mat) {
     filter_letter_boxes(comps, a->char_h);
     merge_close_boxes(comps, a->char_h);
     a->grid = build_letter_grid(comps, a->char_h);
-    check_letter_grid(a->grid);
+    if (!quiet)
+        check_letter_grid(a->grid);
 
     // ---- Word lists letters ----
     size_t nb = 0;
@@ -110,6 +111,14 @@ struct analysis *analysis_run(struct matrix *mat) {
         }
     }
     return a;
+}
+
+struct analysis *analysis_run(struct matrix *mat) {
+    return analysis_run_mod(mat,0);
+}
+
+struct analysis *analysis_run_quiet(struct matrix *mat) {
+    return analysis_run_mod(mat,1);
 }
 
 // ===================== Grid accessors =====================

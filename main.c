@@ -220,7 +220,7 @@ int main(int argc, char *argv[])
                 
                 
                 // Analysis for text orientation
-                struct analysis *a = analysis_run(mat2);
+                struct analysis *a = analysis_run_quiet(mat2);
                 if (!a) {
                     errx(1,"Analysis failed...");
                 }

@@ -24,7 +24,9 @@ struct analysis {
 
 /* Analyses a binarised image. Returns NULL if no grid is found.
 The matrix must stay valid until analysis_destroy() is called. */
+struct analysis *analysis_run_mod(struct matrix *mat, int quiet);
 struct analysis *analysis_run(struct matrix *mat);
+struct analysis *analysis_run_quiet(struct matrix *mat);
 void analysis_destroy(struct analysis *a);
 
 /* ---- Grid : rows and cols start at 0 ---- */
