@@ -412,12 +412,12 @@ int denoise_binarized(SDL_Surface *surface)
             int bh = max_y - min_y + 1;
             double density = (double)tail / (bw * bh);
 
-            int is_speckle = tail < min_area;
+            int is_speckle = tail < 18;
             int is_grid_frame = (bw > w / 4) || (bh > h / 4);
-            int is_horiz_dash = (bw > 2.5 * bh && bh <= 8);
-            int is_vert_dash  = (bh > 6.5 * bw && bw <= 6) ||
-                                (bh > 2.5 * bw && bw <= 10 && density < 0.45);
-            int is_intersection = (bw > 8 && bh > 8 && density < 0.22);
+            int is_horiz_dash = (bw > 2.2 * bh && bh <= 10);
+            int is_vert_dash = (bw <= 3 && bh > 3.5 * bw && tail < 2.2 * bh) ||
+                                (bh > 2.2 * bw && bw <= 12 && density < 0.42);
+            int is_intersection = (bw > 8 && bh > 8 && density < 0.15);
 
             if (is_speckle || is_grid_frame || is_horiz_dash ||
                 is_vert_dash || is_intersection)

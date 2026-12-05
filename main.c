@@ -69,8 +69,8 @@ int main(int argc, char *argv[])
 	// Application of the pretreatment functions
 	grayscale(work_img); // not binarised for better rotation
     save_result(work_img,"1-grayscale.png");
-	gaussian_blur(work_img);
-    save_result(work_img,"2-gaussian_blur.png");
+	// gaussian_blur(work_img);
+    // save_result(work_img,"2-gaussian_blur.png");
 	SDL_Surface *res_img = NULL; // no result yet
 
 	// VIEW MODE: preview mode = 0, result mode = 1
