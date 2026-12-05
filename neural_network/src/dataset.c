@@ -115,6 +115,87 @@ char *labels_read_grid(const char *path, size_t *rows, size_t *cols) {
 }
 
 
+void labels_free_words(char **words, size_t count) {
+	if (!words) {
+		return;
+	}
+	for (size_t i = 0; i < count; i++) {
+		free(words[i]);
+	}
+	free(words);
+}
+
+/* Adds a copy of the `length` first letters of `line`, in uppercase, at
+ * the end of `*words`. Returns 0 on success, -1 on allocation error. */
+static int add_word(char ***words, size_t *count, size_t *capacity,
+		    const char *line, size_t length) {
+	if (*count == *capacity) {
+		size_t new_capacity = *capacity ? 2 * *capacity : 16;
+		char **bigger = realloc(*words, new_capacity * sizeof(char *));
+		if (!bigger) {
+			return -1;
+		}
+		*words = bigger;
+		*capacity = new_capacity;
+	}
+
+	char *word = malloc(length + 1);
+	if (!word) {
+		return -1;
+	}
+	for (size_t i = 0; i < length; i++) {
+		word[i] = (char)toupper((unsigned char)line[i]);
+	}
+	word[length] = '\0';
+	(*words)[(*count)++] = word;
+	return 0;
+}
+
+char **labels_read_words(const char *path, size_t *count) {
+	FILE *file = fopen(path, "r");
+	if (!file) {
+		return NULL;
+	}
+
+	char **words = NULL;
+	size_t capacity = 0;
+	char *line = NULL;
+	size_t line_capacity = 0;
+	size_t line_nb = 0;
+	int error = 0;
+
+	*count = 0;
+	while (!error && getline(&line, &line_capacity, file) != -1) {
+		line_nb++;
+		size_t length = line_length(line);
+
+		if (length == 0) {
+			continue; // empty lines are ignored
+		}
+		if (!only_letters(line, length)) {
+			warnx("%s:%zu: a word must only contain letters", path,
+			      line_nb);
+			error = 1;
+		} else if (add_word(&words, count, &capacity, line, length) ==
+			   -1) {
+			error = 1;
+		}
+	}
+	free(line);
+	fclose(file);
+
+	if (!error && *count == 0) {
+		warnx("%s: no word", path);
+		error = 1;
+	}
+	if (error) {
+		labels_free_words(words, *count);
+		*count = 0;
+		return NULL;
+	}
+	return words;
+}
+
 static Dataset *dataset_create(size_t size, size_t input_size,
 			       size_t output_size) {
 	if (size == 0) {
@@ -186,6 +267,68 @@ Dataset *dataset_from_grid(const struct analysis *analysis,
 				warnx("dataset: invalid letter at row %zu, "
 				      "column %zu",
 				      y, x);
+				dataset_free(dataset);
+				return NULL;
+			}
+		}
+	}
+	return dataset;
+}
+
+Dataset *dataset_from_words(const struct analysis *analysis, char **words,
+			    size_t count) {
+	if (!analysis || !words) {
+		return NULL;
+	}
+
+	// a different number of words: the order of the whole list is unsure
+	size_t found = analysis_nb_words(analysis);
+	if (found != count) {
+		warnx("dataset: %zu words found, %zu expected", found, count);
+		return NULL;
+	}
+
+	// a word of another length is skipped: its letters would be shifted
+	size_t total = 0;
+	for (size_t w = 0; w < count; w++) {
+		size_t length = analysis_word_len(analysis, w);
+		if (length == strlen(words[w])) {
+			total += length;
+		} else {
+			warnx("dataset: word %zu (%s) skipped, %zu letters "
+			      "found",
+			      w, words[w], length);
+		}
+	}
+
+	Dataset *dataset = dataset_create(total, LETTER_INPUT_SIZE,
+					  LETTER_OUTPUT_SIZE);
+	if (!dataset) {
+		return NULL;
+	}
+
+	size_t k = 0;
+	for (size_t w = 0; w < count; w++) {
+		size_t length = analysis_word_len(analysis, w);
+		if (length != strlen(words[w])) {
+			continue;
+		}
+		for (size_t i = 0; i < length; i++) {
+			TrainingExample *example = &dataset->examples[k++];
+			struct matrix *letter =
+			    analysis_word_letter(analysis, w, i);
+
+			int error =
+			    letter_matrix_to_input(letter, example->input);
+			if (error == 0) {
+				error = letter_to_expected(words[w][i],
+							   example->expected);
+			}
+			destroy_matrix(letter);
+
+			if (error == -1) {
+				warnx("dataset: invalid letter %zu of word %zu",
+				      i, w);
 				dataset_free(dataset);
 				return NULL;
 			}
