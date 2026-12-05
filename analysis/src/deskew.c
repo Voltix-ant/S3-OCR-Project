@@ -45,7 +45,7 @@ double find_deskew_angle(struct matrix *m) {
     const size_t min_boxes = 20;
     if (char_h == 0 || comps->count < min_boxes) {
         destroy_box_list(comps);
-        errx(1, "find_deskew_angle : Not enough information");
+        return 0.0;
     }
 
     // Compute the center of each component in 2 arrays :

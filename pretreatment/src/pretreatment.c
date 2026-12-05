@@ -159,36 +159,56 @@ int adaptive_threshold(SDL_Surface *surface)
     return 0;
 }
 
-static int gray_at(SDL_Surface *s, int x, int y) {
-    /* This function return the color of the pixel of the rotated image, if 
-       the pixel is outside the original image, we put a white px */
-    if (x < 0 || y < 0 || x >= s->w || y >= s->h) return 255;
-    return (get_pixel(s, x, y) >> 16) & 0xFF;
+static void rgb_at(SDL_Surface *s, int x, int y, double out[3]) {
+    /* Writes the color of the pixel (x, y) of s in out (r, g, b).
+    Pixels outside of the image are white. s must be in ARGB8888. */
+    if (x < 0 || y < 0 || x >= s->w || y >= s->h) {
+        out[0] = out[1] = out[2] = 255.0;
+        return;
+    }
+    Uint32 px = *((Uint32 *)((Uint8 *)s->pixels + y * s->pitch) + x);
+    Uint8 r, g, b, a;
+    SDL_GetRGBA(px, s->format, &r, &g, &b, &a);
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
 }
 
 SDL_Surface *rotate_surface(SDL_Surface *src, double angle_deg) {
-    /* This function rotate the image surface acording an angle, the returned
-    surface is bigger than the given one to keep all the informations, part of
-    the surface that ar not covered by the original image are put in white*/
-    if (!src || src->format->BytesPerPixel != 4) return NULL;
+    /* Rotates the surface by angle_deg (clockwise for a positive angle).
+    Works with any pixel format, in color or grey levels : the colors are
+    interpolated (bilinear) on each channel. The returned surface is bigger
+    than the given one to keep all the image, the uncovered parts are white.
+    The result is in ARGB8888. */
+    if (!src)
+        return NULL;
+
+    // work on a copy in a known format, whatever the format of src
+    SDL_Surface *in = SDL_ConvertSurfaceFormat(src, SDL_PIXELFORMAT_ARGB8888, 0);
+    if (!in)
+        return NULL;
 
     double a = angle_deg * 3.14159265358979323846 / 180.0;
     double c = cos(a), s = sin(a);
-    int w = src->w, h = src->h;
-    // Determinate dest surface dimensions
+    int w = in->w, h = in->h;
     int nw = (int)ceil(fabs(w * c) + fabs(h * s));
     int nh = (int)ceil(fabs(w * s) + fabs(h * c));
 
     SDL_Surface *dst = SDL_CreateRGBSurfaceWithFormat(
             0, nw, nh, 32, SDL_PIXELFORMAT_ARGB8888);
-    if (!dst) return NULL;
+    if (!dst) {
+        SDL_FreeSurface(in);
+        return NULL;
+    }
 
     double cx = w / 2.0, cy = h / 2.0, ncx = nw / 2.0, ncy = nh / 2.0;
 
-    for (int y = 0; y < nh; y++)
-    {
-        for (int x = 0; x < nw; x++)
-        {
+    if (SDL_MUSTLOCK(in)) SDL_LockSurface(in);
+    if (SDL_MUSTLOCK(dst)) SDL_LockSurface(dst);
+
+    for (int y = 0; y < nh; y++) {
+        Uint32 *row = (Uint32 *)((Uint8 *)dst->pixels + y * dst->pitch);
+        for (int x = 0; x < nw; x++) {
             // inverted rotation : destination pixel -> source pixel
             double dx = x + 0.5 - ncx, dy = y + 0.5 - ncy;
             double sx = cx + dx * c + dy * s - 0.5;
@@ -197,18 +217,29 @@ SDL_Surface *rotate_surface(SDL_Surface *src, double angle_deg) {
             int x0 = (int)floor(sx), y0 = (int)floor(sy);
             double fx = sx - x0, fy = sy - y0;
 
-            double v = gray_at(src, x0,     y0)     * (1 - fx) * (1 - fy)
-                     + gray_at(src, x0 + 1, y0)     * fx       * (1 - fy)
-                     + gray_at(src, x0,     y0 + 1) * (1 - fx) * fy
-                     + gray_at(src, x0 + 1, y0 + 1) * fx       * fy;
+            double p00[3], p10[3], p01[3], p11[3];
+            rgb_at(in, x0,     y0,     p00);
+            rgb_at(in, x0 + 1, y0,     p10);
+            rgb_at(in, x0,     y0 + 1, p01);
+            rgb_at(in, x0 + 1, y0 + 1, p11);
 
-            // keep the interpolated grey level : binarisation is done afterwards
-            if (v < 0) v = 0;
-            if (v > 255) v = 255;
-            Uint8 g = (Uint8)(v + 0.5);
-            set_pixel(dst, x, y, SDL_MapRGB(dst->format, g, g, g));
+            Uint8 col[3];
+            for (int k = 0; k < 3; k++) {
+                double v = p00[k] * (1 - fx) * (1 - fy)
+                         + p10[k] * fx       * (1 - fy)
+                         + p01[k] * (1 - fx) * fy
+                         + p11[k] * fx       * fy;
+                if (v < 0) v = 0;
+                if (v > 255) v = 255;
+                col[k] = (Uint8)(v + 0.5);
+            }
+            row[x] = SDL_MapRGB(dst->format, col[0], col[1], col[2]);
         }
     }
+
+    if (SDL_MUSTLOCK(dst)) SDL_UnlockSurface(dst);
+    if (SDL_MUSTLOCK(in)) SDL_UnlockSurface(in);
+    SDL_FreeSurface(in);
     return dst;
 }
 

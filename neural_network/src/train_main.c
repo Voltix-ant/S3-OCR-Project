@@ -31,7 +31,8 @@ static void usage(const char *name, int status) {
 	fprintf(status == EXIT_SUCCESS ? stdout : stderr,
 		"usage: %s [-n hidden_size] [-e epochs] [-r learning_rate] "
 		"[-b batch_size] [-t test.png,test2.png] [image.png ...]\n"
-		"Each image needs its labels in a .txt file of the same name.\n"
+		"Each image needs its labels in a .txt file of the same name,\n"
+		"and can have its word list in a .words file.\n"
 		"Without image, the level 1 images of img_training_dataset/ "
 		"are used.\n"
 		"The test images (-t) are never used for the training.\n",
@@ -40,11 +41,11 @@ static void usage(const char *name, int status) {
 }
 
 /*
- * Returns the path of the label file of an image: the same path with the
- * extension replaced by ".txt" (dir/a.png -> dir/a.txt).
+ * Returns the path of a label file of an image: the same path with the
+ * extension replaced by `extension` (dir/a.png, ".txt" -> dir/a.txt).
  * The caller frees it. NULL on error.
  */
-static char *label_path_of(const char *image_path) {
+static char *label_path_of(const char *image_path, const char *extension) {
 	const char *slash = strrchr(image_path, '/');
 	const char *dot = strrchr(image_path, '.');
 	size_t length = strlen(image_path);
@@ -54,12 +55,12 @@ static char *label_path_of(const char *image_path) {
 		length = (size_t)(dot - image_path);
 	}
 
-	char *path = malloc(length + sizeof(".txt"));
+	char *path = malloc(length + strlen(extension) + 1);
 	if (!path) {
 		return NULL;
 	}
 	memcpy(path, image_path, length);
-	strcpy(path + length, ".txt");
+	strcpy(path + length, extension);
 	return path;
 }
 
@@ -130,8 +131,51 @@ static struct matrix *load_binarised(const char *path) {
 	return matrix;
 }
 
+/*
+ * Builds the dataset of the word list of an analysed image, labelled by the
+ * .words file next to the image. Returns NULL (with a warning if the file
+ * exists but cannot be used) when there is no usable word.
+ */
+static Dataset *words_dataset(const char *image_path,
+			      const struct analysis *analysis) {
+	char *words_path = label_path_of(image_path, ".words");
+	if (!words_path) {
+		return NULL;
+	}
+
+	size_t count = 0;
+	char **words = labels_read_words(words_path, &count);
+	free(words_path);
+	if (!words) {
+		return NULL; // no .words file: grid only
+	}
+
+	Dataset *dataset = dataset_from_words(analysis, words, count);
+	labels_free_words(words, count);
+	if (!dataset) {
+		warnx("%s: word list skipped, it does not match the analysis",
+		      image_path);
+	}
+	return dataset;
+}
+
+/*
+ * Concatenates the grid and word datasets of an image (either can be
+ * NULL) into one dataset, and frees them.
+ */
+static Dataset *merge_grid_words(Dataset *grid, Dataset *words) {
+	if (!grid || !words) {
+		return grid ? grid : words;
+	}
+	Dataset *parts[2] = {grid, words};
+	Dataset *merged = dataset_concat(parts, 2);
+	dataset_free(grid);
+	dataset_free(words);
+	return merged;
+}
+
 static Dataset *image_dataset(const char *image_path) {
-	char *label_path = label_path_of(image_path);
+	char *label_path = label_path_of(image_path, ".txt");
 	if (!label_path) {
 		return NULL;
 	}
@@ -152,11 +196,20 @@ static Dataset *image_dataset(const char *image_path) {
 	}
 
 	Dataset *dataset = NULL;
+	size_t grid_letters = 0;
+	size_t word_letters = 0;
 	struct analysis *analysis = analysis_run(matrix);
 	if (!analysis) {
 		warnx("%s: the analysis found no grid", image_path);
 	} else {
-		dataset = dataset_from_grid(analysis, labels, rows, cols);
+		Dataset *grid =
+		    dataset_from_grid(analysis, labels, rows, cols);
+		// the words are only used if the grid matches its labels
+		Dataset *words = grid ? words_dataset(image_path, analysis)
+				      : NULL;
+		grid_letters = grid ? grid->size : 0;
+		word_letters = words ? words->size : 0;
+		dataset = merge_grid_words(grid, words);
 		analysis_destroy(analysis);
 	}
 
@@ -165,7 +218,8 @@ static Dataset *image_dataset(const char *image_path) {
 	free(labels);
 
 	if (dataset) {
-		printf("%s: %zu letters\n", image_path, dataset->size);
+		printf("%s: %zu letters (grid %zu, words %zu)\n", image_path,
+		       dataset->size, grid_letters, word_letters);
 	} else {
 		warnx("%s: skipped, cannot build its dataset", image_path);
 	}

@@ -205,7 +205,8 @@ The program:
    adaptive threshold, denoise). The orientation step of "Auto rotate"
    (upside-down grids) is not done, as it needs the network being trained;
 2. runs the analysis on it and builds one example per letter of the grid,
-   labelled by its `.txt` file. An image that cannot be opened, has no valid
+   labelled by its `.txt` file, and one per letter of the word list if the
+   image has a `.words` file. An image that cannot be opened, has no valid
    label file or whose grid does not match its labels is skipped with a
    warning;
 3. trains a new network on the letters of all the remaining images (the
@@ -278,12 +279,29 @@ EHAASPOJPETBEQZLC
 the file, and refuses lines of different lengths or with other characters
 than letters.
 
+An image can also have a `<name>.words` file with its word list: one word
+per line, in the order of the list on the image (top to bottom, then the
+next list).
+
+```
+IMAGINE
+RELAX
+...
+```
+
+The words are only used if the grid of the image matches its labels. If the
+analysis does not find the same number of words, the whole word list of the
+image is skipped (the order of the words would be unsure); if only the length
+of a word differs, that word alone is skipped. A warning tells which.
+
 ### Datasets
 
 | Function | Description |
 |---|---|
 | `labels_read_grid(path, &rows, &cols)` | Reads a label file. Returns `rows * cols` letters (`grid[y * cols + x]`) to free, or `NULL` |
 | `dataset_from_grid(a, labels, rows, cols)` | One example per letter of the grid found by the analysis. `NULL` if the grid found is not `rows` x `cols` |
+| `labels_read_words(path, &count)` | Reads a `.words` file. Returns `count` words in uppercase, to free with `labels_free_words`, or `NULL` |
+| `dataset_from_words(a, words, count)` | One example per letter of the word list found by the analysis. `NULL` if the number of words is not `count` |
 | `dataset_concat(datasets, count)` | New dataset with a copy of all the examples, the sources can then be freed |
 | `dataset_free(dataset)` | Frees a dataset created by the functions above (never a `Dataset` built by hand, like the XNOR one) |
 

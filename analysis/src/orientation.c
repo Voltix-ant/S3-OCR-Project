@@ -73,8 +73,8 @@ int find_orientation(NeuralNetwork *net, const struct analysis *a) {
 
         double diff = conf[best] - conf[s_best];
 
-        printf("%zu : 0->%f 1->%f, 2->%f, 3->%f, best = %zu, diff = %f\n",
-                i,conf[0],conf[1],conf[2],conf[3],best,diff);
+        //printf("%zu : 0->%f 1->%f, 2->%f, 3->%f, best = %zu, diff = %f\n",
+        //        i,conf[0],conf[1],conf[2],conf[3],best,diff);
 
         if (diff > min_diff || diff < -min_diff) {   // not symmetric
             votes[best]++;
@@ -101,7 +101,7 @@ int find_orientation(NeuralNetwork *net, const struct analysis *a) {
             s_win = j;
         }
     }
-    printf("Win : %i -> %i v, Sec : %i -> %i v\n",win,votes[win],s_win,votes[s_win]);
+    // printf("Win : %i -> %i v, Sec : %i -> %i v\n",win,votes[win],s_win,votes[s_win]);
     if (votes[win] < 2 * votes[s_win]) return -1;
     return win;
 }
