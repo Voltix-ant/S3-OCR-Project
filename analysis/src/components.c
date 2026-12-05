@@ -290,28 +290,72 @@ void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h) {
     }
 }
 
-static size_t find_line_bands(const int *counts, int n, int perp, int char_h,
+static double *line_coverage(struct matrix *m, const struct Region *g,
+                             int horizontal, int win, int min_run) {
+    /* For each row (horizontal) or column of the region g : the rows of the
+    window starting there are merged (a px is black if it is black in one of
+    them, so a slightly tilted line is still continuous), then only the runs
+    of black px of at least min_run px are counted. Strokes of letters are
+    shorter than that and are ignored, even when they are aligned; pieces of
+    grid lines are longer. Returns the covered fraction for each position. */
+    int width = g->x2 - g->x1 + 1;
+    int height = g->y2 - g->y1 + 1;
+    int n = horizontal ? height : width;
+    int perp = horizontal ? width : height;
+    double *cov = calloc(n, sizeof(double));
+    unsigned char *merged = malloc(perp);
+    if (!cov || !merged)
+        errx(1, "line_coverage : Could not allocate memory");
+
+    for (int i = 0; i < n; i++) {
+        int last = i + win - 1 < n ? i + win - 1 : n - 1;
+
+        // 1. merge the rows (or columns) of the window
+        for (int p = 0; p < perp; p++) {
+            merged[p] = 0;
+            for (int j = i; j <= last; j++) {
+                int x = horizontal ? g->x1 + p : g->x1 + j;
+                int y = horizontal ? g->y1 + j : g->y1 + p;
+                if (m->data[y][x] == 0) {
+                    merged[p] = 1;
+                    break;
+                }
+            }
+        }
+
+        // 2. count only the long runs
+        int covered = 0;
+        int run = 0;
+        for (int p = 0; p <= perp; p++) {
+            if (p < perp && merged[p]) {
+                run++;
+            } else {
+                if (run >= min_run)
+                    covered += run;
+                run = 0;
+            }
+        }
+        cov[i] = (double)covered / perp;
+    }
+    free(merged);
+    return cov;
+}
+
+static size_t find_line_bands(const double *cov, int n, int win,
+                              int max_thickness, double min_cov,
                               int *band_start, int *band_end) {
-    /* Finds the grid lines along one axis. counts[i] is the number of black
-    px of the row (or column) i of the region, n the number of rows (or
-    columns), and perp the size of the region in the other direction.
-    A line is a group of consecutive rows (or columns) that are mostly black
-    (at least half of perp) and thin (at most a quarter of a letter height).
-    The bands found are written in band_start / band_end (indices relative
-    to the region, both included), which must have room for n values.
-    Returns the number of bands found. */
-    double min_count = 0.5 * perp;
-    double max_thickness = 0.25 * char_h;
+    /* Groups of consecutive positions whose coverage is at least min_cov.
+    A band starting at i covers the rows i to end + win - 1. Bands thicker
+    than max_thickness are rejected (letters, not a line). */
     size_t nb = 0;
     int start = -1;
-
-    for (int i = 0; i <= n; i++) {          // i == n closes a band at the end
-        int dense = (i < n) && counts[i] >= min_count;
+    for (int i = 0; i <= n; i++) {
+        int dense = (i < n) && cov[i] >= min_cov;
         if (dense) {
-            if (start == -1)
-                start = i;                  // a band begins
+            if (start == -1) start = i;
         } else if (start != -1) {
-            int end = i - 1;                // the band just ended
+            int end = i - 1 + win - 1;
+            if (end > n - 1) end = n - 1;
             if (end - start + 1 <= max_thickness) {
                 band_start[nb] = start;
                 band_end[nb] = end;
@@ -323,20 +367,91 @@ static size_t find_line_bands(const int *counts, int n, int perp, int char_h,
     return nb;
 }
 
+static int cmp_double_comp(const void *a, const void *b) {
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
+static size_t fill_missing_bands(int *band_start, int *band_end, size_t nb,
+                                 int n, int win) {
+    /* Grid lines are evenly spaced : when the gap between two detected
+    lines is about k times the usual gap, k - 1 lines are missing (broken
+    too much to be detected). They are added at even intervals, with the
+    median thickness of the detected lines. The bands must be sorted (they
+    are, find_line_bands finds them in order) and the arrays must have room
+    for n values. Returns the new number of bands. */
+    if (nb < 3)
+        return nb;
+
+    double *gaps = malloc((nb - 1) * sizeof(double));
+    double *thick = malloc(nb * sizeof(double));
+    int *new_start = malloc(n * sizeof(int));
+    int *new_end = malloc(n * sizeof(int));
+    if (!gaps || !thick || !new_start || !new_end)
+        errx(1, "fill_missing_bands : Could not allocate memory");
+
+    for (size_t i = 0; i < nb; i++)
+        thick[i] = band_end[i] - band_start[i] + 1;
+    for (size_t i = 0; i + 1 < nb; i++)
+        gaps[i] = (band_start[i + 1] + band_end[i + 1]) / 2.0
+                - (band_start[i] + band_end[i]) / 2.0;
+
+    qsort(thick, nb, sizeof(double), cmp_double_comp);
+    double med_thick = thick[nb / 2];
+    double *sorted = malloc((nb - 1) * sizeof(double));
+    if (!sorted)
+        errx(1, "fill_missing_bands : Could not allocate memory");
+    memcpy(sorted, gaps, (nb - 1) * sizeof(double));
+    qsort(sorted, nb - 1, sizeof(double), cmp_double_comp);
+    double pitch = sorted[(nb - 1) / 2];          // usual gap between lines
+    free(sorted);
+
+    int half = (int)(med_thick / 2.0 + 0.5) + win;  // half width of a guess
+    size_t out = 0;
+    for (size_t i = 0; i < nb && out < (size_t)n; i++) {
+        new_start[out] = band_start[i];
+        new_end[out] = band_end[i];
+        out++;
+        if (i + 1 == nb || pitch <= 0.0)
+            continue;
+
+        int k = (int)(gaps[i] / pitch + 0.5);
+        if (k < 2 || fabs(gaps[i] - k * pitch) > 0.25 * pitch)
+            continue;                              // no line missing here
+        double c0 = (band_start[i] + band_end[i]) / 2.0;
+        double step = gaps[i] / k;
+        for (int j = 1; j < k && out < (size_t)n; j++) {
+            int c = (int)(c0 + j * step + 0.5);
+            new_start[out] = c - half < 0 ? 0 : c - half;
+            new_end[out] = c + half > n - 1 ? n - 1 : c + half;
+            printf("remove_grid_lines : missing line guessed at %d\n", c);
+            out++;
+        }
+    }
+
+    memcpy(band_start, new_start, out * sizeof(int));
+    memcpy(band_end, new_end, out * sizeof(int));
+    free(gaps); free(thick); free(new_start); free(new_end);
+    return out;
+}
+
 size_t remove_grid_lines(struct matrix *m, const struct Region *grid,
                          int char_h) {
-    /* Erases (in white) the lines of the grid in the region grid of m, so
-    that the letters can be found as separate components even when the
-    lines are cut in pieces. m must be a copy : it is modified.
-    Nothing is erased if fewer than 3 lines are found in both directions
-    (grid without borders). Returns the number of lines erased. */
+    /* Erases (in white) the lines of the grid, even when they are broken
+    or slightly tilted. char_h must be the letter height of the grid
+    itself. Nothing is erased if fewer than 3 lines are found in both
+    directions (grid without borders). Returns the number of lines erased. */
+    const double min_cov = 0.4;              // to calibrate
+    int win = (int)(0.12 * char_h);          // tolerated tilt, in px
+    if (win < 1) win = 1;
+    int max_thickness = (int)(0.35 * char_h) + win;
+
     int width = grid->x2 - grid->x1 + 1;
     int height = grid->y2 - grid->y1 + 1;
 
-    // projection measured once, before erasing anything
-    struct px_count_arr *proj = nb_blk_count(m, grid->x1, grid->y1,
-                                             grid->x2, grid->y2);
-
+    int min_run = (int)(1.3 * char_h);       // longer than any letter stroke
+    double *cov_h = line_coverage(m, grid, 1, win, min_run);
+    double *cov_v = line_coverage(m, grid, 0, win, min_run);
     int *h_start = malloc(height * sizeof(int));
     int *h_end = malloc(height * sizeof(int));
     int *v_start = malloc(width * sizeof(int));
@@ -344,40 +459,36 @@ size_t remove_grid_lines(struct matrix *m, const struct Region *grid,
     if (!h_start || !h_end || !v_start || !v_end)
         errx(1, "remove_grid_lines : Could not allocate memory");
 
-    // horizontal lines : dense rows (compared to the grid width)
-    size_t nb_h = find_line_bands(proj->rows, height, width, char_h,
+    size_t nb_h = find_line_bands(cov_h, height, win, max_thickness, min_cov,
                                   h_start, h_end);
-    // vertical lines : dense columns (compared to the grid height)
-    size_t nb_v = find_line_bands(proj->cols, width, height, char_h,
+    size_t nb_v = find_line_bands(cov_v, width, win, max_thickness, min_cov,
                                   v_start, v_end);
-
-    // printf("remove_grid_lines : %zu horizontal, %zu vertical\n", nb_h, nb_v);
+    printf("remove_grid_lines : char_h %d, win %d, %zu horizontal, "
+           "%zu vertical\n", char_h, win, nb_h, nb_v);
 
     size_t erased = 0;
     if (nb_h >= 3 || nb_v >= 3) {
-        // horizontal lines, widened by 1 px on each side, inside the region
+        nb_h = fill_missing_bands(h_start, h_end, nb_h, height, win);
+        nb_v = fill_missing_bands(v_start, v_end, nb_v, width, win);
         for (size_t i = 0; i < nb_h; i++) {
-            int y_from = h_start[i] - 1 < 0 ? 0 : h_start[i] - 1;
-            int y_to = h_end[i] + 1 > height - 1 ? height - 1 : h_end[i] + 1;
-            for (int y = grid->y1 + y_from; y <= grid->y1 + y_to; y++)
+            int from = h_start[i] - 1 < 0 ? 0 : h_start[i] - 1;
+            int to = h_end[i] + 1 > height - 1 ? height - 1 : h_end[i] + 1;
+            for (int y = grid->y1 + from; y <= grid->y1 + to; y++)
                 for (int x = grid->x1; x <= grid->x2; x++)
                     m->data[y][x] = 255;
         }
-        // vertical lines, same thing on the columns
         for (size_t i = 0; i < nb_v; i++) {
-            int x_from = v_start[i] - 1 < 0 ? 0 : v_start[i] - 1;
-            int x_to = v_end[i] + 1 > width - 1 ? width - 1 : v_end[i] + 1;
-            for (int x = grid->x1 + x_from; x <= grid->x1 + x_to; x++)
+            int from = v_start[i] - 1 < 0 ? 0 : v_start[i] - 1;
+            int to = v_end[i] + 1 > width - 1 ? width - 1 : v_end[i] + 1;
+            for (int x = grid->x1 + from; x <= grid->x1 + to; x++)
                 for (int y = grid->y1; y <= grid->y2; y++)
                     m->data[y][x] = 255;
         }
         erased = nb_h + nb_v;
     }
 
-    free(h_start);
-    free(h_end);
-    free(v_start);
-    free(v_end);
-    destroy_px_count_arr(proj);
+    free(cov_h); free(cov_v);
+    free(h_start); free(h_end); free(v_start); free(v_end);
     return erased;
 }
+

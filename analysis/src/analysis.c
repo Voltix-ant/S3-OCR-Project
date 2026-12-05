@@ -78,19 +78,30 @@ struct analysis *analysis_run_mod(struct matrix *mat, int quiet) {
         return NULL;
     }
 
-    // ---- Grid letters ----
-    // grid lines are erased in a copy, so that pieces of lines left by the
-    // denoising are not taken for letters
-    struct matrix *clean = matrix_copy(mat);
-    remove_grid_lines(clean, a->grid_region, a->char_h);
-    struct box_list *comps = find_components(clean, a->grid_region->x1,
-            a->grid_region->y1, a->grid_region->x2, a->grid_region->y2);
-    destroy_matrix(clean);              // the boxes are enough from now on
-    filter_letter_boxes(comps, a->char_h);
-    merge_close_boxes(comps, a->char_h);
-    a->grid = build_letter_grid(comps, a->char_h);
-    if (!quiet)
-        check_letter_grid(a->grid);
+   // ---- Grid letters ----
+   // letter height of the grid itself : the word list can use another
+   // font size, so the median of the whole image (a->char_h) can be wrong
+   // here. Pieces of grid lines are a minority among the letters, so the
+   // median still falls on a letter.
+   struct box_list *pre = find_components(mat, a->grid_region->x1,
+           a->grid_region->y1, a->grid_region->x2, a->grid_region->y2);
+   int grid_h = median_box_height(pre);
+   destroy_box_list(pre);
+   if (grid_h == 0)
+       grid_h = a->char_h;
+
+   // grid lines are erased in a copy, so that pieces of lines left by the
+   // denoising are not taken for letters
+   struct matrix *clean = matrix_copy(mat);
+   remove_grid_lines(clean, a->grid_region, grid_h);
+   struct box_list *comps = find_components(clean, a->grid_region->x1,
+           a->grid_region->y1, a->grid_region->x2, a->grid_region->y2);
+   destroy_matrix(clean);              // the boxes are enough from now on
+   filter_letter_boxes(comps, grid_h);
+   merge_close_boxes(comps, grid_h);
+   a->grid = build_letter_grid(comps, grid_h);
+   if (!quiet)
+       check_letter_grid(a->grid);
 
     // ---- Word lists letters ----
     size_t nb = 0;
