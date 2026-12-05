@@ -206,6 +206,10 @@ int main(int argc, char *argv[])
                 // printf("Deskew angle : %.2f\n",deskew_angle);
                 // Apply to the slider
                 slider.angle = deskew_angle*-1;
+                int mx = slider.axis.x + (
+                    (int)slider.axis.w*(slider.angle+180)/360
+                );
+                slider.cursor.x = mx - slider.cursor.w / 2;
 
                 // rotate the deskew angle to check the orientation :
                 SDL_Surface *auto_rot2 = rotate_surface(work_img, slider.angle);
@@ -221,9 +225,14 @@ int main(int argc, char *argv[])
                     errx(1,"Analysis failed...");
                 }
                 int orientation = find_orientation(letter_network,a);
-                if (orientation >= 0)
+                if (orientation >= 0) {
 				    slider.angle = normalize_angle(
                             slider.angle + 90.0 * orientation);
+                    int mx = slider.axis.x + (
+                        (int)slider.axis.w*(slider.angle+180)/360
+                    );
+                    slider.cursor.x = mx - slider.cursor.w / 2;
+                }
 
                 analysis_destroy(a);
                 destroy_matrix(mat);
