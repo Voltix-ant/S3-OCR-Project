@@ -193,7 +193,8 @@ int main(int argc, char *argv[])
 						printf("Saved result to \"result.png\".\n");
 					}
 				}
-			} else if (btn_index == 1) // AUTO ROTATE
+			} else if (btn_index == 1 || btn_index == 2)
+				// AUTO ROTATE or START ANALYSIS
             {
                 SDL_Surface *auto_rot = SDL_DuplicateSurface(work_img);
                 adaptive_threshold(auto_rot);
@@ -240,52 +241,54 @@ int main(int argc, char *argv[])
 	            SDL_FreeSurface(auto_rot);
 	            SDL_FreeSurface(auto_rot2);
 
-			} else if (btn_index == 2) // START ANALYSIS
-			{
-				// Rotate the surface
-                SDL_Surface *rot = rotate_surface(work_img, slider.angle);
+				if (btn_index == 2)
+				{
+					// Rotate the surface
+					SDL_Surface *rot = rotate_surface(work_img, slider.angle);
 
-                save_result(rot,"3-rotation.png");
-                adaptive_threshold(rot);
-                denoise_binarized(rot);
-                // Translate it to a matrix
-                struct matrix *mat = surface_to_matrix(rot);
-                // Save an image of the rotated version
-                save_result(rot,"4-binarized.png");
+					save_result(rot,"3-rotation.png");
+					adaptive_threshold(rot);
+					denoise_binarized(rot);
+					// Translate it to a matrix
+					struct matrix *mat = surface_to_matrix(rot);
+					// Save an image of the rotated version
+					save_result(rot,"4-binarized.png");
 
-                // run analysis
-                struct analysis *a = analysis_run(mat);
-                if (!a) {
-                    errx(1,"Analysis failed...");
-                }
-                // Save debug images
-                analysis_save_debug(a, rot);
-				size_t nb_words = 0;
-				struct found_word *words = solve_analysis(a,
-					letter_network, &nb_words);
+					// run analysis
+					struct analysis *a = analysis_run(mat);
+					if (!a) {
+						errx(1,"Analysis failed...");
+					}
+					// Save debug images
+					analysis_save_debug(a, rot);
+					size_t nb_words = 0;
+					struct found_word *words = solve_analysis(a,
+						letter_network, &nb_words);
 
-				SDL_FreeSurface(res_img);
-                res_img = rotate_surface(og_img, slider.angle);
-				
-                draw_solution(res_img, a, words, nb_words);
-				free(words);
+					SDL_FreeSurface(res_img);
+					res_img = rotate_surface(og_img, slider.angle);
+					
+					draw_solution(res_img, a, words, nb_words);
+					free(words);
 
-                save_result(res_img,"8-result.png");
-				res_w = res_img->w;
-				res_h = res_img->h;
-				SDL_DestroyTexture(res_tex);
-				res_tex = SDL_CreateTextureFromSurface(renderer, res_img);
+					save_result(res_img,"8-result.png");
+					res_w = res_img->w;
+					res_h = res_img->h;
+					SDL_DestroyTexture(res_tex);
+					res_tex = SDL_CreateTextureFromSurface(renderer, res_img);
 
-				// Switching automatically to result mode
-				buttons[0].is_active = 1;
-				buttons[1].is_active = 0;
-				buttons[2].is_active = 0;
-				buttons[3].is_active = 1;
-				buttons[4].is_active = 0;
-				view_mode = 1;
+					// Switching automatically to result mode
+					buttons[0].is_active = 1;
+					buttons[1].is_active = 0;
+					buttons[2].is_active = 0;
+					buttons[3].is_active = 1;
+					buttons[4].is_active = 0;
+					view_mode = 1;
 
-				analysis_destroy(a);
-				destroy_matrix(mat);
+					analysis_destroy(a);
+					destroy_matrix(mat);	
+				}
+
 			}
 			else if (btn_index == 3) // switch to preview mode
 			{
