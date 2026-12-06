@@ -15,6 +15,7 @@ struct region_stats {
     double regularity_cols; // variance in the sizes of internal runs on cols
     int nb_row_runs;   // number of row runs
     int nb_col_runs;   // number of col runs
+    double line_width_cv;   // variation of the width of the text lines
 };
 
 // Functions
