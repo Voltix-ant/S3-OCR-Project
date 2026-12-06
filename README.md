@@ -187,7 +187,7 @@ neural_network_destroy(net);
 ```sh
 make train
 ./train [-n hidden_size] [-e epochs] [-r learning_rate] [-b batch_size] \
-        [-t test.png,test2.png] [-a] [image.png ...]   # run from the repository root
+        [-t test.png,test2.png] [-a] [-c] [image.png ...]   # run from the repository root
 ./train -n 64 img_training_dataset/lvl1-img2.png \
         img_training_dataset/lvl1-img3.png
 ./train -n 64 -t img_test/lvl2-img2.png img_training_dataset/*.png
@@ -226,8 +226,17 @@ version (`letter_dilate`: each pixel takes the darkest value of itself and
 its 4 neighbours, so the strokes grow by one pixel on each side). This
 teaches the network bold fonts it has never seen, like the monospace bold
 font of `lvl2-img2`. The training set is twice as large, so the training is
-twice as long. The test images and the rate on the training data always use
-the real letters only.
+twice as long.
+
+With `-c`, every training letter is also given in a narrower version
+(`letter_squeeze`: its width is multiplied by 0.75, then it is resized and
+centered like `letter_to_28`). In a monospace font every letter has the same
+width, so wide letters like M, W or O are compressed: without this, the
+network confuses them with H, N and D. `-a` and `-c` can be combined
+(`-a -c`: three times more examples).
+
+The test images and the rate on the training data always use the real
+letters only.
 
 Only `letters_64.txt` and `letters_128.txt` are kept in the repository (see
 `.gitignore`): a 300 neuron network is about 6 MB of text. Both are trained on

@@ -45,4 +45,11 @@ double letter_evaluate(NeuralNetwork *network, const Dataset *dataset,
 // side. Used to train the network on bold fonts it has never seen
 void letter_dilate(const double *input, double *output);
 
+// Writes into `output` a narrower version of the letter `input`: its width
+// is multiplied by `factor` (0 < factor <= 1), then it is resized and
+// centered like letter_to_28 does (longest side of 28 pixels), so that it
+// looks like the narrow letters of a monospace font (M, W, O...). An empty
+// image is copied as it is
+void letter_squeeze(const double *input, double *output, double factor);
+
 #endif

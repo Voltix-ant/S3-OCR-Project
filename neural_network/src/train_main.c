@@ -30,13 +30,15 @@ static char *default_images[] = {
 static void usage(const char *name, int status) {
 	fprintf(status == EXIT_SUCCESS ? stdout : stderr,
 		"usage: %s [-n hidden_size] [-e epochs] [-r learning_rate] "
-		"[-b batch_size] [-t test.png,test2.png] [-a] [image.png ...]\n"
+		"[-b batch_size] [-t test.png,test2.png] [-a] [-c] "
+		"[image.png ...]\n"
 		"Each image needs its labels in a .txt file of the same name,\n"
 		"and can have its word list in a .words file.\n"
 		"Without image, the level 1 images of img_training_dataset/ "
 		"are used.\n"
 		"The test images (-t) are never used for the training.\n"
-		"-a adds a bold copy of every training letter.\n",
+		"-a adds a bold copy of every training letter.\n"
+		"-c adds a narrow copy of every training letter.\n",
 		name);
 	exit(status);
 }
@@ -353,7 +355,7 @@ int main(int argc, char **argv) {
 	int augment = 0;
 
 	int option;
-	while ((option = getopt(argc, argv, "n:e:r:b:t:ah")) != -1) {
+	while ((option = getopt(argc, argv, "n:e:r:b:t:ach")) != -1) {
 		switch (option) {
 		case 'n':
 			hidden_size = parse_size(optarg, "hidden_size");
@@ -371,7 +373,10 @@ int main(int argc, char **argv) {
 			test_list = optarg;
 			break;
 		case 'a':
-			augment = 1;
+			augment |= AUGMENT_BOLD;
+			break;
+		case 'c':
+			augment |= AUGMENT_NARROW;
 			break;
 		case 'h':
 			usage(argv[0], EXIT_SUCCESS);
@@ -441,12 +446,14 @@ int main(int argc, char **argv) {
 	// data is measured on the real letters only
 	Dataset *train_set = dataset;
 	if (augment) {
-		train_set = dataset_with_dilated(dataset);
+		train_set = dataset_augment(dataset, augment);
 		if (!train_set) {
 			dataset_free(dataset);
 			errx(EXIT_FAILURE, "cannot augment the dataset");
 		}
-		printf("Augmented with bold letters: %zu examples\n",
+		printf("Augmented with%s%s letters: %zu examples\n",
+		       augment & AUGMENT_BOLD ? " bold" : "",
+		       augment & AUGMENT_NARROW ? " narrow" : "",
 		       train_set->size);
 	}
 

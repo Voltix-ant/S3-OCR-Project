@@ -375,14 +375,17 @@ Dataset *dataset_concat(Dataset **datasets, size_t count) {
 	return result;
 }
 
-Dataset *dataset_with_dilated(const Dataset *dataset) {
+Dataset *dataset_augment(const Dataset *dataset, int augmentations) {
 	if (!dataset || dataset->size == 0 ||
 	    dataset->input_size != LETTER_INPUT_SIZE) {
 		return NULL;
 	}
 
+	// one copy of the dataset, plus one per augmentation asked
+	size_t copies = 1 + ((augmentations & AUGMENT_BOLD) != 0) +
+			((augmentations & AUGMENT_NARROW) != 0);
 	size_t size = dataset->size;
-	Dataset *result = dataset_create(2 * size, dataset->input_size,
+	Dataset *result = dataset_create(copies * size, dataset->input_size,
 					 dataset->output_size);
 	if (!result) {
 		return NULL;
@@ -390,18 +393,29 @@ Dataset *dataset_with_dilated(const Dataset *dataset) {
 
 	for (size_t i = 0; i < size; i++) {
 		const TrainingExample *source = &dataset->examples[i];
-		TrainingExample *copy = &result->examples[i];
-		TrainingExample *bold = &result->examples[size + i];
+		size_t copy = 0;
 
-		memcpy(copy->input, source->input,
-		       dataset->input_size * sizeof(double));
-		memcpy(copy->expected, source->expected,
-		       dataset->output_size * sizeof(double));
+		for (int kind = 0; kind < 3; kind++) {
+			if ((kind == 1 && !(augmentations & AUGMENT_BOLD)) ||
+			    (kind == 2 && !(augmentations & AUGMENT_NARROW))) {
+				continue;
+			}
+			TrainingExample *out =
+			    &result->examples[copy++ * size + i];
 
-		// same letter, thicker strokes: the expected output is the same
-		letter_dilate(source->input, bold->input);
-		memcpy(bold->expected, source->expected,
-		       dataset->output_size * sizeof(double));
+			if (kind == 0) {
+				memcpy(out->input, source->input,
+				       dataset->input_size * sizeof(double));
+			} else if (kind == 1) {
+				letter_dilate(source->input, out->input);
+			} else {
+				letter_squeeze(source->input, out->input,
+					       NARROW_FACTOR);
+			}
+			// same letter: the expected output does not change
+			memcpy(out->expected, source->expected,
+			       dataset->output_size * sizeof(double));
+		}
 	}
 	return result;
 }
