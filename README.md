@@ -187,7 +187,7 @@ neural_network_destroy(net);
 ```sh
 make train
 ./train [-n hidden_size] [-e epochs] [-r learning_rate] [-b batch_size] \
-        [-t test.png,test2.png] [image.png ...]   # run from the repository root
+        [-t test.png,test2.png] [-a] [image.png ...]   # run from the repository root
 ./train -n 64 img_training_dataset/lvl1-img2.png \
         img_training_dataset/lvl1-img3.png
 ./train -n 64 -t img_test/lvl2-img2.png img_training_dataset/*.png
@@ -220,6 +220,14 @@ The program:
 The test images are never used for the training: their rate shows how the
 network recognizes letters it has never seen, which the rate on the training
 data cannot show. A test image that cannot be used is reported and skipped.
+
+With `-a`, every training letter is also given to the network in a bolder
+version (`letter_dilate`: each pixel takes the darkest value of itself and
+its 4 neighbours, so the strokes grow by one pixel on each side). This
+teaches the network bold fonts it has never seen, like the monospace bold
+font of `lvl2-img2`. The training set is twice as large, so the training is
+twice as long. The test images and the rate on the training data always use
+the real letters only.
 
 Only `letters_64.txt` and `letters_128.txt` are kept in the repository (see
 `.gitignore`): a 300 neuron network is about 6 MB of text. Both are trained on

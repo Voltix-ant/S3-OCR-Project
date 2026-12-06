@@ -103,3 +103,28 @@ double letter_evaluate(NeuralNetwork *network, const Dataset *dataset,
 	}
 	return (double)recognized / (double)dataset->size;
 }
+
+void letter_dilate(const double *input, double *output) {
+	for (int y = 0; y < LETTER_SIDE; y++) {
+		for (int x = 0; x < LETTER_SIDE; x++) {
+			// the pixel and its 4 neighbours inside the image
+			const int dy[5] = {0, -1, 1, 0, 0};
+			const int dx[5] = {0, 0, 0, -1, 1};
+			double ink = 0.0;
+
+			for (int k = 0; k < 5; k++) {
+				int ny = y + dy[k];
+				int nx = x + dx[k];
+				if (ny < 0 || ny >= LETTER_SIDE || nx < 0 ||
+				    nx >= LETTER_SIDE) {
+					continue;
+				}
+				double v = input[ny * LETTER_SIDE + nx];
+				if (v > ink) {
+					ink = v;
+				}
+			}
+			output[y * LETTER_SIDE + x] = ink;
+		}
+	}
+}

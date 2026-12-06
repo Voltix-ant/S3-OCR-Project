@@ -50,6 +50,11 @@ Dataset *dataset_from_words(const struct analysis *analysis, char **words,
 // Creates a new dataset that is the concatenation of a list of dataset
 Dataset *dataset_concat(Dataset **datasets, size_t count);
 
+// Returns a new dataset with every example of `dataset` followed by a
+// bolder copy of it (see letter_dilate), so twice as many examples, or
+// NULL on error. `dataset` is not changed. Never use it on a test set
+Dataset *dataset_with_dilated(const Dataset *dataset);
+
 // Frees a dataset (do not call on a handmade dataset)
 void dataset_free(Dataset *dataset);
 

@@ -39,4 +39,10 @@ double letter_evaluate(NeuralNetwork *network, const Dataset *dataset,
 		       size_t correct[LETTER_OUTPUT_SIZE],
 		       size_t total[LETTER_OUTPUT_SIZE]);
 
+// Writes into `output` a bolder version of the letter `input` (both are
+// LETTER_INPUT_SIZE values, 1 = ink): every pixel takes the darkest value
+// of itself and its 4 neighbours, so the strokes grow by one pixel on each
+// side. Used to train the network on bold fonts it has never seen
+void letter_dilate(const double *input, double *output);
+
 #endif

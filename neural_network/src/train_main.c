@@ -30,12 +30,13 @@ static char *default_images[] = {
 static void usage(const char *name, int status) {
 	fprintf(status == EXIT_SUCCESS ? stdout : stderr,
 		"usage: %s [-n hidden_size] [-e epochs] [-r learning_rate] "
-		"[-b batch_size] [-t test.png,test2.png] [image.png ...]\n"
+		"[-b batch_size] [-t test.png,test2.png] [-a] [image.png ...]\n"
 		"Each image needs its labels in a .txt file of the same name,\n"
 		"and can have its word list in a .words file.\n"
 		"Without image, the level 1 images of img_training_dataset/ "
 		"are used.\n"
-		"The test images (-t) are never used for the training.\n",
+		"The test images (-t) are never used for the training.\n"
+		"-a adds a bold copy of every training letter.\n",
 		name);
 	exit(status);
 }
@@ -349,9 +350,10 @@ int main(int argc, char **argv) {
 	double learning_rate = DEFAULT_LEARNING_RATE;
 	size_t batch_size = DEFAULT_BATCH_SIZE;
 	char *test_list = NULL;
+	int augment = 0;
 
 	int option;
-	while ((option = getopt(argc, argv, "n:e:r:b:t:h")) != -1) {
+	while ((option = getopt(argc, argv, "n:e:r:b:t:ah")) != -1) {
 		switch (option) {
 		case 'n':
 			hidden_size = parse_size(optarg, "hidden_size");
@@ -367,6 +369,9 @@ int main(int argc, char **argv) {
 			break;
 		case 't':
 			test_list = optarg;
+			break;
+		case 'a':
+			augment = 1;
 			break;
 		case 'h':
 			usage(argv[0], EXIT_SUCCESS);
@@ -432,20 +437,32 @@ int main(int argc, char **argv) {
 	}
 	printf("Training on %zu of the %zu images\n", nb_parts, nb_images);
 
+	// the network learns on the augmented set, but the rate on the training
+	// data is measured on the real letters only
+	Dataset *train_set = dataset;
+	if (augment) {
+		train_set = dataset_with_dilated(dataset);
+		if (!train_set) {
+			dataset_free(dataset);
+			errx(EXIT_FAILURE, "cannot augment the dataset");
+		}
+		printf("Augmented with bold letters: %zu examples\n",
+		       train_set->size);
+	}
+
 	NeuralNetwork *network = neural_network_create(
 	    LETTER_INPUT_SIZE, hidden_size, LETTER_OUTPUT_SIZE);
 	if (!network) {
-		dataset_free(dataset);
 		errx(EXIT_FAILURE, "cannot create the network");
 	}
 
 	printf("\nNetwork %d -> %zu -> %d, %zu epochs, learning rate %g, "
 	       "batch size %zu, %zu examples\n",
 	       LETTER_INPUT_SIZE, hidden_size, LETTER_OUTPUT_SIZE, epochs,
-	       learning_rate, batch_size, dataset->size);
+	       learning_rate, batch_size, train_set->size);
 
 	clock_t start = clock();
-	neural_network_train(network, dataset, epochs, learning_rate,
+	neural_network_train(network, train_set, epochs, learning_rate,
 			     batch_size);
 	printf("Training time: %.1f s\n",
 	       (double)(clock() - start) / CLOCKS_PER_SEC);
@@ -476,6 +493,9 @@ int main(int argc, char **argv) {
 	free(tests);
 	free(test_paths);
 	neural_network_destroy(network);
+	if (train_set != dataset) {
+		dataset_free(train_set);
+	}
 	dataset_free(dataset);
 	return EXIT_SUCCESS;
 }

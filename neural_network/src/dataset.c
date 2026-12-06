@@ -375,6 +375,37 @@ Dataset *dataset_concat(Dataset **datasets, size_t count) {
 	return result;
 }
 
+Dataset *dataset_with_dilated(const Dataset *dataset) {
+	if (!dataset || dataset->size == 0 ||
+	    dataset->input_size != LETTER_INPUT_SIZE) {
+		return NULL;
+	}
+
+	size_t size = dataset->size;
+	Dataset *result = dataset_create(2 * size, dataset->input_size,
+					 dataset->output_size);
+	if (!result) {
+		return NULL;
+	}
+
+	for (size_t i = 0; i < size; i++) {
+		const TrainingExample *source = &dataset->examples[i];
+		TrainingExample *copy = &result->examples[i];
+		TrainingExample *bold = &result->examples[size + i];
+
+		memcpy(copy->input, source->input,
+		       dataset->input_size * sizeof(double));
+		memcpy(copy->expected, source->expected,
+		       dataset->output_size * sizeof(double));
+
+		// same letter, thicker strokes: the expected output is the same
+		letter_dilate(source->input, bold->input);
+		memcpy(bold->expected, source->expected,
+		       dataset->output_size * sizeof(double));
+	}
+	return result;
+}
+
 void dataset_free(Dataset *dataset) {
 	if (!dataset) {
 		return;
