@@ -176,15 +176,23 @@ void merge_close_boxes(struct box_list *l, int char_h) {
 
 void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h) {
     /*Splits the boxes that look like several letters stuck together : the
-    height of a letter but too wide for a single one. The number of letters
-    is estimated from the reference letter width, then each cut is placed
-    on the column with the least ink near the expected position.*/
-    const double min_h_prop = 0.5;   // letter-like height range
+    height of a letter but wider than the widest single letters (M, W).
+    The number of letters is estimated from a typical letter width.
+    For 2 letters of normal width, the cut is searched near the middle; when
+    the block is narrower (one letter is thin, like I), it is searched over
+    the whole block. A cut avoids the inside of closed letters (a column
+    crossing an O has several separate pieces of ink). The cut column is
+    given to both pieces, so they can share it.*/
+    const double min_h_prop = 0.5;    // letter-like height range
     const double max_h_prop = 1.5;
-    const double wide_prop = 1.3;    // wider than this : several letters
-    const double max_w_prop = 12.0;  // wider than this : not a word
+    const double wide_prop = 1.3;     // used only to pick the reference boxes
+    const double max_w_prop = 12.0;   // wider than this : not a word
+    const double split_factor = 1.15; // a block must be wider than this
+                                      // times the widest single letter
+    const double two_normal = 1.7;    // 2 letters wider than this times
+                                      // ref_w : both of normal width
 
-    // 1. reference letter width = median width of the normal boxes
+    // 1. reference widths, from the boxes that look like a single letter
     int *widths = malloc((l->count + 1) * sizeof(int));
     if (!widths)
         errx(1, "split_wide_boxes : Could not allocate memory");
@@ -196,10 +204,14 @@ void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h) {
                 && bw <= wide_prop * char_h)
             widths[nw++] = bw;
     }
-    int ref_w = (int)(0.7 * char_h);   // fallback : no normal box found
+    int ref_w = (int)(0.7 * char_h);   // typical width, to count the letters
+    int max_w = (int)(1.1 * char_h);   // widest single letter (M, W)
     if (nw > 0) {
         qsort(widths, nw, sizeof(int), cmp_int_asc);
-        ref_w = widths[nw / 2];
+        // many letters are narrow (I, L, E...) : the median would be too
+        // small and the number of letters in a block would be too high
+        ref_w = widths[(3 * nw) / 4];
+        max_w = widths[(9 * nw) / 10];
     }
     free(widths);
     if (ref_w < 1)
@@ -214,23 +226,49 @@ void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h) {
         int bh = b.y2 - b.y1 + 1;
         if (bh < min_h_prop * char_h || bh > max_h_prop * char_h)
             continue;
-        if (bw <= wide_prop * char_h || bw > max_w_prop * char_h)
+        // a block is split only if it is wider than the widest letters
+        if (bw <= split_factor * max_w || bw > max_w_prop * char_h)
             continue;
         int nb = (int)round((double)bw / ref_w);
         if (nb < 2)
             continue;
 
-        // ink count of each column of the box
+        // for each column : ink count, and number of separate pieces of ink
         int *cols = calloc(bw, sizeof(int));
-        if (!cols)
+        int *pieces = calloc(bw, sizeof(int));
+        if (!cols || !pieces)
             errx(1, "split_wide_boxes : Could not allocate memory");
-        for (int y = b.y1; y <= b.y2; y++)
-            for (int x = b.x1; x <= b.x2; x++)
-                if (m->data[y][x] == 0)
-                    cols[x - b.x1]++;
+        for (int c = 0; c < bw; c++) {
+            int in_ink = 0;
+            for (int y = b.y1; y <= b.y2; y++) {
+                if (m->data[y][b.x1 + c] == 0) {
+                    cols[c]++;
+                    if (!in_ink)
+                        pieces[c]++;      // a new piece of ink starts
+                    in_ink = 1;
+                } else {
+                    in_ink = 0;
+                }
+            }
+        }
 
+        // a column crossing a closed letter costs about a third of the
+        // letter height in ink
+        double bowl_penalty = 0.3 * bh;
         double piece = (double)bw / nb;
-        int win = (int)(0.3 * piece);
+
+        // where to search each cut
+        int win;
+        double dist_penalty;
+        if (nb == 2 && bw < two_normal * ref_w) {
+            // one thin letter (I, L...) : the cut can be anywhere
+            win = bw;
+            dist_penalty = 0.1;   // only to separate equal columns
+        } else {
+            // letters of normal width : the cuts are near even positions
+            win = (int)(0.3 * piece);
+            dist_penalty = 0.0;
+        }
         if (win < 1)
             win = 1;
 
@@ -247,20 +285,22 @@ void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h) {
                 int lo = ideal - win;
                 int hi = ideal + win;
                 if (lo < start + 1) lo = start + 1;
+                if (hi > bw - 2) hi = bw - 2;     // keep a right piece
                 if (hi < lo) hi = lo;
-                if (hi > bw - 1) {
-                    hi = bw - 1;
-                    if (lo > hi) lo = hi;
-                }
+
                 int best = lo;
+                double best_score = 1e30;
                 for (int c = lo; c <= hi; c++) {
-                    if (cols[c] < cols[best] ||
-                        (cols[c] == cols[best] &&
-                         abs(c - ideal) < abs(best - ideal)))
+                    double score = cols[c]
+                                 + (pieces[c] >= 2 ? bowl_penalty : 0.0)
+                                 + dist_penalty * abs(c - ideal);
+                    if (score < best_score) {
+                        best_score = score;
                         best = c;
+                    }
                 }
-                end = best - 1;          // the cut column is dropped
-                next_start = best + 1;
+                end = best;              // the cut column belongs to
+                next_start = best;       // both pieces
             }
 
             // tight box of the ink in columns [start, end]
@@ -287,6 +327,7 @@ void split_wide_boxes(struct matrix *m, struct box_list *l, int char_h) {
             start = next_start;
         }
         free(cols);
+        free(pieces);
     }
 }
 
