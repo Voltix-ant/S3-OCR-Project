@@ -1,5 +1,6 @@
 #include "letters.h"
 #include <ctype.h>
+#include <math.h>
 #include <string.h>
 
 NeuralNetwork *letter_network_create(void) {
@@ -102,4 +103,102 @@ double letter_evaluate(NeuralNetwork *network, const Dataset *dataset,
 		memcpy(total, count, sizeof(count));
 	}
 	return (double)recognized / (double)dataset->size;
+}
+
+void letter_dilate(const double *input, double *output) {
+	for (int y = 0; y < LETTER_SIDE; y++) {
+		for (int x = 0; x < LETTER_SIDE; x++) {
+			// the pixel and its 4 neighbours inside the image
+			const int dy[5] = {0, -1, 1, 0, 0};
+			const int dx[5] = {0, 0, 0, -1, 1};
+			double ink = 0.0;
+
+			for (int k = 0; k < 5; k++) {
+				int ny = y + dy[k];
+				int nx = x + dx[k];
+				if (ny < 0 || ny >= LETTER_SIDE || nx < 0 ||
+				    nx >= LETTER_SIDE) {
+					continue;
+				}
+				double v = input[ny * LETTER_SIDE + nx];
+				if (v > ink) {
+					ink = v;
+				}
+			}
+			output[y * LETTER_SIDE + x] = ink;
+		}
+	}
+}
+
+/* Value of the letter at the real position (x, y), interpolated between
+ * the 4 nearest pixels (bilinear), 0 outside of the image. */
+static double sample(const double *image, double x, double y) {
+	int x0 = (int)floor(x);
+	int y0 = (int)floor(y);
+	double fx = x - x0;
+	double fy = y - y0;
+	double value = 0.0;
+
+	for (int dy = 0; dy <= 1; dy++) {
+		for (int dx = 0; dx <= 1; dx++) {
+			int px = x0 + dx;
+			int py = y0 + dy;
+			if (px < 0 || px >= LETTER_SIDE || py < 0 ||
+			    py >= LETTER_SIDE) {
+				continue;
+			}
+			double wx = dx ? fx : 1.0 - fx;
+			double wy = dy ? fy : 1.0 - fy;
+			double weight = wx * wy;
+			value += weight * image[py * LETTER_SIDE + px];
+		}
+	}
+	return value;
+}
+
+void letter_squeeze(const double *input, double *output, double factor) {
+	// box of the ink in the input
+	int x1 = LETTER_SIDE, y1 = LETTER_SIDE, x2 = -1, y2 = -1;
+	for (int y = 0; y < LETTER_SIDE; y++) {
+		for (int x = 0; x < LETTER_SIDE; x++) {
+			if (input[y * LETTER_SIDE + x] > 0.05) {
+				x1 = x < x1 ? x : x1;
+				x2 = x > x2 ? x : x2;
+				y1 = y < y1 ? y : y1;
+				y2 = y > y2 ? y : y2;
+			}
+		}
+	}
+	if (x2 < 0) {
+		memcpy(output, input, LETTER_INPUT_SIZE * sizeof(double));
+		return;
+	}
+
+	// narrower box, then the same resize and centering as letter_to_28
+	double box_w = x2 - x1 + 1;
+	double box_h = y2 - y1 + 1;
+	double squeezed_w = box_w * factor;
+	double longest = squeezed_w > box_h ? squeezed_w : box_h;
+	double scale = LETTER_SIDE / longest;
+	int new_w = (int)round(squeezed_w * scale);
+	int new_h = (int)round(box_h * scale);
+	new_w = new_w < 1 ? 1 : new_w;
+	new_h = new_h < 1 ? 1 : new_h;
+	int off_x = (LETTER_SIDE - new_w) / 2;
+	int off_y = (LETTER_SIDE - new_h) / 2;
+
+	for (int y = 0; y < LETTER_SIDE; y++) {
+		for (int x = 0; x < LETTER_SIDE; x++) {
+			int lx = x - off_x;
+			int ly = y - off_y;
+			if (lx < 0 || lx >= new_w || ly < 0 || ly >= new_h) {
+				output[y * LETTER_SIDE + x] = 0.0; // margin
+				continue;
+			}
+			// centre of this pixel, back in the input box
+			double sx = x1 + (lx + 0.5) * box_w / new_w - 0.5;
+			double sy = y1 + (ly + 0.5) * box_h / new_h - 0.5;
+			output[y * LETTER_SIDE + x] = sample(input, sx, sy);
+		}
+	}
 }
