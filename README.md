@@ -19,6 +19,17 @@ returning the clicked button's index, centralizing execution logic in the
 `main` function.
 - **Manual rotation slider.** Manual image rotation uses `double` precision for
 fluid, sub-degree adjustments.
+- **Preview / Result view switching.** Two toggle buttons (`Preview` and `Result`)
+positioned below the preview frame allow switching between the input image (with
+rotation slider and alignment grid) and the solved output image (displayed static
+and unrotated).
+- **Context-aware button states.** Button interactivity (`is_active`) updates
+automatically according to the current state: `Save image` and `Result` remain
+disabled until an analysis completes, while `Auto rotate` and `Start analysis`
+lock when viewing the result.
+- **Solved image export.** Clicking `Save image` exports the full-resolution
+solved `SDL_Surface` (`res_img`) directly to `result.png` via `IMG_SavePNG`,
+preserving native image dimensions regardless of window scaling.
 
 ## Pretreatment module
 
@@ -27,9 +38,30 @@ lighting, noise, and alignment.
 
 ### Features
 
-- **Bradley-Roth Adaptive Thresholding:** Binarizes the image using a local
-adaptive thresholding algorithm (integral image technique).
-The tolerance parameter (`t = 0.10`) is set to preserve thin characters.
+- **Color-aware Grayscale (`grayscale`):** Blends standard perceptual luminance
+(`0.299 R + 0.587 G + 0.114 B`) with the minimum RGB channel (`min(R, G, B)`).
+Colored word lists (e.g., red or blue ink on white backgrounds) are mapped to
+dark gray values so they do not fade or erode during binarization.
+- **Bradley-Roth Adaptive Thresholding (`adaptive_threshold`):** Binarizes the
+image using an integral image to compute local window means (`half_zone = w / 32`).
+Pixels are classified as ink only when they satisfy both a relative threshold
+(`r < local_mean * 0.88`) and a minimum absolute contrast (`local_mean - r >= 25.0`),
+preventing paper creases and soft shadows from becoming noise while keeping faint
+characters intact.
+- **BFS Connected-Component Denoising (`denoise_binarized`):** Runs a
+Breadth-First Search (BFS) over black connected components to evaluate pixel
+area, bounding box dimensions (`bw`, `bh`), and ink density (`area / (bw * bh)`).
+Removes isolated speckles (`area < 18`), outer grid borders, thin horizontal or
+vertical grid dashes, and low-density grid intersections (`density < 0.15`)
+without erasing thin letters such as `I` or `T`.
+- **Optional Gaussian Blur (`gaussian_blur`):** Implements a $3 \times 3$
+smoothing kernel (`[1 2 1; 2 4 2; 1 2 1] / 16`) for noisy inputs (disabled by
+default in the main pipeline so thin grid lines do not bleed into adjacent
+characters).
+- **Bilinear Rotation & Matrix Conversion (`rotate_surface`, `surface_to_matrix`):**
+Rotates `SDL_Surface` buffers by arbitrary angles using bilinear interpolation
+and converts processed surfaces into `struct matrix` structures for the analysis
+module.
 
 ## Analysis module
 
