@@ -90,6 +90,8 @@ static int deskew_angle(SDL_Surface *surface, double *angle) {
 	return 0;
 }
 
+// Loads an image and applies the same pretreatment as main.c,
+// returns the binarised matrix, or NULL on error
 static struct matrix *load_binarised(const char *path) {
 	SDL_Surface *image = IMG_Load(path);
 	if (!image) {
@@ -177,6 +179,8 @@ static Dataset *merge_grid_words(Dataset *grid, Dataset *words) {
 	return merged;
 }
 
+// Builds the dataset of an image: its grid labelled by the .txt file and
+// its word list by the .words file, returns NULL if the image is unusable
 static Dataset *image_dataset(const char *image_path) {
 	char *label_path = label_path_of(image_path, ".txt");
 	if (!label_path) {
@@ -251,6 +255,7 @@ static char **split_paths(char *list, size_t *count) {
 	return paths;
 }
 
+// Parses a positive integer argument, exits with an error if it is not one
 static size_t parse_size(const char *text, const char *name) {
 	char *end = NULL;
 	unsigned long value = strtoul(text, &end, 10);
@@ -262,6 +267,7 @@ static size_t parse_size(const char *text, const char *name) {
 	return (size_t)value;
 }
 
+// Parses a positive learning rate, exits with an error if it is not one
 static double parse_rate(const char *text) {
 	char *end = NULL;
 	double value = strtod(text, &end);
@@ -272,6 +278,7 @@ static double parse_rate(const char *text) {
 	return value;
 }
 
+// Prints the global recognition rate, then the rate of every letter
 static void print_results(const char *title, double rate,
 			  const size_t *correct, const size_t *total,
 			  size_t size) {

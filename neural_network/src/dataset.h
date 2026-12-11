@@ -21,13 +21,13 @@ typedef struct
 } Dataset;
 
 
-// Creates a grid of label from a txt file containing labels
-// the caller needs to free the list after
-// return NULL on error
+// Creates a grid of labels from a txt file containing the labels,
+// the caller needs to free the grid after use
+// returns NULL on error
 char *labels_read_grid(const char *path, size_t *rows, size_t *cols);
 
-// Creates a dataset from an analysis of an image and a txt containing
-// the labels, returns NULL if the dimensions are wrong
+// Creates a dataset from the analysis of an image and the labels of its
+// txt file, returns NULL if the dimensions are wrong
 Dataset *dataset_from_grid(const struct analysis *analysis,
 			   const char *labels, size_t rows, size_t cols);
 
@@ -47,7 +47,7 @@ void labels_free_words(char **words, size_t count);
 Dataset *dataset_from_words(const struct analysis *analysis, char **words,
 			    size_t count);
 
-// Creates a new dataset that is the concatenation of a list of dataset
+// Creates a new dataset that is the concatenation of a list of datasets
 Dataset *dataset_concat(Dataset **datasets, size_t count);
 
 // Augmentations of the training letters, to combine with |

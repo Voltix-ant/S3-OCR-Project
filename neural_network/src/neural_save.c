@@ -64,7 +64,7 @@ int neural_network_save(const NeuralNetwork *network, const char *path) {
 		return -1;
 	}
 
-	// we add the data saved
+	// we write the data to save
 	// hidden weights
 	res = write_array(file, network->hidden_weights,
 			  network->hidden_size * network->input_size,
@@ -73,7 +73,7 @@ int neural_network_save(const NeuralNetwork *network, const char *path) {
 		fclose(file);
 		return -1;
 	}
-	// hidden bias
+	// hidden biases
 	res = write_array(file, network->hidden_bias, network->hidden_size,
 			  network->hidden_size);
 	if (res) {
@@ -90,7 +90,7 @@ int neural_network_save(const NeuralNetwork *network, const char *path) {
 		return -1;
 	}
 
-	// output bias
+	// output biases
 	res = write_array(file, network->output_bias, network->output_size,
 			  network->output_size);
 	if (res) {
@@ -103,7 +103,7 @@ int neural_network_save(const NeuralNetwork *network, const char *path) {
 }
 
 NeuralNetwork *neural_network_load(const char *path) {
-	// verification of the file
+	// checking the header of the file
 	if (path == NULL) {
 		return NULL;
 	}
@@ -146,7 +146,7 @@ NeuralNetwork *neural_network_load(const char *path) {
 		fclose(file);
 		return NULL;
 	}
-	// hidden bias
+	// hidden biases
 	res = read_array(file, network->hidden_bias, hidden_size);
 	if (res == -1) {
 		neural_network_destroy(network);
@@ -162,7 +162,7 @@ NeuralNetwork *neural_network_load(const char *path) {
 		return NULL;
 	}
 
-	// output bias
+	// output biases
 	res = read_array(file, network->output_bias, output_size);
 	if (res == -1) {
 		neural_network_destroy(network);
