@@ -45,7 +45,7 @@ void region_destroy(struct Region *root) {
 void collect_leaves(struct Region *r, struct Region ***out, size_t *count) {
     // this function put all the leaves from the region tree in a list
     if (r->nb_children == 0) {
-        struct Region **nl = realloc(*out, 
+        struct Region **nl = realloc(*out,
                 (*count + 1) * sizeof(struct Region*));
         if (!nl)
             errx(1, "collect_leaves : Could not allocate memory");

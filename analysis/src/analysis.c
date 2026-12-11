@@ -196,7 +196,7 @@ int analysis_save_debug(const struct analysis *a, SDL_Surface *s) {
         SDL_FreeSurface(letters);
         return -1;
     }
-    
+
     draw_regions(rec_regions, a->root);
     save_result(rec_regions, "5-recursive_regions.png");
 

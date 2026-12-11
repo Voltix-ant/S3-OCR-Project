@@ -14,7 +14,7 @@ int main(int argc, char **argv) {
     // Generate matrix from the image (replace preproceesing)
     SDL_Surface *s = load_image(argv[1]);
     struct matrix *mat = img_to_matrix(s);
-    
+
     /*
     // Save grayscaled version
     SDL_Surface *grayscale = matrix_to_img(mat);
@@ -45,7 +45,7 @@ int main(int argc, char **argv) {
     // Create debug_images
     analysis_save_debug(a, binarized);
 
-    printf("Première lettre de la grille en 28 par 28 :\n");
+    printf("First letter of the grid in 28x28:\n");
     struct matrix *l = analysis_grid_letter(a, 0, 0);
     print_matrix(l);
 
