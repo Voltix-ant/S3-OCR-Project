@@ -8,7 +8,7 @@ SDL_Surface *load_image(const char *path) {
     SDL_Surface *s = SDL_ConvertSurfaceFormat(tmp, SDL_PIXELFORMAT_RGBA32, 0);
     SDL_FreeSurface(tmp);
     if (!s)
-        errx(1, "Error : Fail to convert the image to RGBA32 - %s", 
+        errx(1, "Error : Fail to convert the image to RGBA32 - %s",
                 SDL_GetError());
     return s;
 }
@@ -26,7 +26,7 @@ struct matrix *img_to_matrix(SDL_Surface *s) {
     mat->data = malloc(mat->height*sizeof(char *));
     if (!mat->data)
         errx(1, "img_to_matrix : Couldn't allocate memory");
-    
+
     SDL_LockSurface(s);
     for (int y = 0; y < s->h; y++) {
         mat->data[y] = malloc(mat->width*sizeof(unsigned char));
@@ -74,13 +74,13 @@ void binarize_matrix(struct matrix *m, size_t block_size, char C) {
             size_t x1 = (x > r) ? x - r : 0;
             size_t x2 = (x + r + 1 < m->width) ? x + r + 1 : m->width-1;
             // We determinate the coordinate (x1,y1) (x2,y2) of the square
-            // We calculate the corresponding sum : 
+            // We calculate the corresponding sum :
             // I[y2][x2] − I[y1][x2] − I[y2][x1] + I[y1][x1]
             uint64_t sum = I[y2][x2] - I[y1][x2] - I[y2][x1] + I[y1][x1];
             // We calculate the mean of the square :
             int area = (x2 - x1) * (y2 - y1);
             unsigned char mean = (unsigned char)(sum / area);
-            
+
             m->data[y][x] = (m->data[y][x] > mean - C) ? 255 : 0;
         }
     }
@@ -96,7 +96,7 @@ static void set_px(SDL_Surface *s, int x, int y, Uint32 color)
 }
 
 SDL_Surface *matrix_to_img(struct matrix *m) {
-    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, 
+    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0,
             m->width, m->height, 32, SDL_PIXELFORMAT_RGBA32);
     for (size_t y = 0; y < m->height; y++) {
         for (size_t x = 0; x < m->width; x++) {

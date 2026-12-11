@@ -6,10 +6,10 @@
 #include <err.h>
 
 int main(void) {
-    
+
     SDL_Surface *s = load_image("img_test/lvl1-img1.png");
     struct matrix *mat = img_to_matrix(s);
-    
+
     binarize_matrix(mat, mat->width/20, 10);
 
     // run the actual analysis
@@ -28,7 +28,7 @@ int main(void) {
 
     save_result(s,"test-render.png");
 
-    
+
     analysis_destroy(a);
     destroy_matrix(mat);
     SDL_FreeSurface(s);

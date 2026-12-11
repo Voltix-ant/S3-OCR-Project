@@ -65,7 +65,8 @@ int grayscale(SDL_Surface *surface)
             Uint8 luma = (Uint8)(0.299 * r + 0.587 * g + 0.114 * b);
             Uint8 gray = (Uint8)((luma + min_c) / 2);
 
-			Uint32 new_pixel = SDL_MapRGB(surface->format, gray, gray, gray);
+			Uint32 new_pixel =
+				SDL_MapRGB(surface->format, gray, gray, gray);
 			set_pixel(surface, x, y, new_pixel);
 		}
 	}
@@ -100,7 +101,7 @@ int adaptive_threshold(SDL_Surface *surface)
         for (int x = 0; x < w; x++)
         {
             Uint32 curpixel = get_pixel(surface, x, y);
-            
+
             Uint8 r, g, b;
             SDL_GetRGB(curpixel, surface->format, &r, &g, &b);
 
@@ -184,7 +185,8 @@ SDL_Surface *rotate_surface(SDL_Surface *src, double angle_deg) {
         return NULL;
 
     // work on a copy in a known format, whatever the format of src
-    SDL_Surface *in = SDL_ConvertSurfaceFormat(src, SDL_PIXELFORMAT_ARGB8888, 0);
+    SDL_Surface *in =
+        SDL_ConvertSurfaceFormat(src, SDL_PIXELFORMAT_ARGB8888, 0);
     if (!in)
         return NULL;
 
@@ -252,7 +254,7 @@ struct matrix *surface_to_matrix(SDL_Surface *s) {
     mat->data = malloc(mat->height*sizeof(char *));
     if (!mat->data)
         errx(1, "img_to_matrix : Couldn't allocate memory");
-    
+
     SDL_LockSurface(s);
     for (int y = 0; y < s->h; y++) {
         mat->data[y] = malloc(mat->width*sizeof(unsigned char));
@@ -281,7 +283,7 @@ int gaussian_blur(SDL_Surface *surface)
         1 2 1
         2 4 2
         1 2 1
-    
+
     Returns 0 on success, 1 otherwise.
     */
 

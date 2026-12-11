@@ -16,7 +16,7 @@ SDL_Rect create_panel_rect(int win_w, int win_h)
         .w = 0.23 * win_w,
         .h = win_h * 23 / 25
     };
-    
+
     return panel_rect;
 }
 
@@ -115,7 +115,7 @@ void display_panel(SDL_Renderer *renderer, SDL_Rect panel)
 {
     // Displays the control panel.
 
-    SDL_SetRenderDrawColor(renderer, 50, 50, 70, 255); 
+    SDL_SetRenderDrawColor(renderer, 50, 50, 70, 255);
     SDL_RenderFillRect(renderer, &panel);
 }
 
@@ -227,7 +227,7 @@ int update_buttons(Button *buttons, int nb_btns, SDL_Event *event)
     for (int i = 0; i < nb_btns; i++)
     {
         Button *b = &buttons[i];
-        
+
         if (event->type == SDL_MOUSEMOTION)
         {
             int mx = event->motion.x;

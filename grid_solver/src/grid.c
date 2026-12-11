@@ -6,8 +6,8 @@
 
 
 //Delete \n or \r at the end of the line
-char *clean_line(char *line) { 
-    if (line == NULL) 
+char *clean_line(char *line) {
+    if (line == NULL)
         return NULL;
     size_t len = strlen(line);
     while(len >0 && (line[len-1] == '\n' || line[len-1] =='\r')){
@@ -28,7 +28,7 @@ void free_grid(char **grid, int rows) {
 //get the grid from a file and return it as a array of arrays
 char **get_grid(const char *filename, int *rows, int *cols) {
    FILE *file = fopen(filename, "r");
-   if (!file) { 
+   if (!file) {
       return NULL;
    }
    char *line = NULL;

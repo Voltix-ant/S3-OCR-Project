@@ -16,7 +16,7 @@ static int in_grid(int x, int y, int rows, int cols){
 }
 
 //Test if word is in grid starting at x,y going to dir
-//Directions are 0=north, 1=north-east, 2=east, 
+//Directions are 0=north, 1=north-east, 2=east,
 //3=south-east, 4=south, 5=south-west, 6=west, 7=north-west
 static int match_direct(char **grid, int rows, int cols,const char *word,int x,
        int y, int dir){

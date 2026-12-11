@@ -40,7 +40,8 @@ static char **read_grid_letters(const struct analysis *a, NeuralNetwork *net){
 			free_lines(lines, rows);
 			return NULL;}
 		for (size_t x =0; x < cols; x++){
-			lines[y][x] = read_letter(net, analysis_grid_letter(a, y, x));}
+			lines[y][x] = read_letter(net,
+				analysis_grid_letter(a, y, x));}
 		lines[y][cols] = '\0';}
 	return lines;
 }
@@ -73,7 +74,8 @@ static char **read_words(const struct analysis *a, NeuralNetwork *net,
 			free_lines(words, nb);
 			return NULL;}
 		for (size_t j = 0; j < len; j++){
-			words[i][j] = read_letter(net, analysis_word_letter(a, i, j));}
+			words[i][j] = read_letter(net,
+				analysis_word_letter(a, i, j));}
 		words[i][len] = '\0';}
 	return words;
 }
@@ -116,8 +118,8 @@ struct found_word *solve_analysis(const struct analysis *a,
 			res[i].c1= (size_t)start.x;
 			res[i].r2 = (size_t)end.y;
 			res[i].c2 =(size_t)end.x;
-			printf("%s : (%d,%d)(%d,%d)\n", words[i], start.x, start.y,
-				end.x, end.y);}
+			printf("%s : (%d,%d)(%d,%d)\n", words[i],
+				start.x, start.y, end.x, end.y);}
 		else{
 			printf("%s : Not found\n", words[i]);}}
 	free_lines(words, nb);

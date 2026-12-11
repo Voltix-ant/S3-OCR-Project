@@ -129,7 +129,7 @@ struct region_stats compute_region_stats(struct matrix *m, struct Region *r) {
     return s;
 }
 
-void detect_noise_leaves(struct matrix *m, struct Region **l, 
+void detect_noise_leaves(struct matrix *m, struct Region **l,
         size_t nb_leaves) {
     const double min_density = 0.01; // to adjust
     const double max_density = 0.95;
@@ -142,7 +142,7 @@ void detect_noise_leaves(struct matrix *m, struct Region **l,
     }
 }
 
-void detect_grid_leaves(struct matrix *m, struct Region **l, 
+void detect_grid_leaves(struct matrix *m, struct Region **l,
         size_t nb_leaves) {
     const double grid_ratio_min = 0.5;
     const double grid_ratio_max = 2.0;
@@ -163,7 +163,7 @@ void detect_grid_leaves(struct matrix *m, struct Region **l,
 }
 
 void detect_wordlist_leaves(struct Region **l, size_t nb_leaves) {
-    /*TEMP Function : for now we consider that every region not a grid or a 
+    /*TEMP Function : for now we consider that every region not a grid or a
     noise block is a wordlist, we must modify this when we use test image with
     illustration, titles or other textes*/
     for (size_t i = 0; i < nb_leaves; i++) {

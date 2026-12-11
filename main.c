@@ -30,11 +30,11 @@ int main(int argc, char *argv[])
     SDL_SetWindowMinimumSize(window, 960, 540);
     int win_w = 1920;
     int win_h = 1080;
-    
+
 	// Creation of the zones
    	SDL_Rect panel = create_panel_rect(win_w, win_h);
  	SDL_Rect preview = create_preview_rect(win_w, win_h);
-    
+
     // Creation of the buttons and the rotation device
     RotationDevice slider = create_rotation_device(panel);
 
@@ -77,7 +77,8 @@ int main(int argc, char *argv[])
 	int view_mode = 0;
 
 	// Creation of the rendering texture
-	SDL_Texture *display_tex = SDL_CreateTextureFromSurface(renderer, display_img);
+	SDL_Texture *display_tex =
+		SDL_CreateTextureFromSurface(renderer, display_img);
 	if (!display_tex)
 	{
 		printf("Error: couldn't create image texture\n");
@@ -118,19 +119,22 @@ int main(int argc, char *argv[])
 	int nb_buttons = 5;
 	Button buttons[nb_buttons];
 	// "Save image" button
-	buttons[0].is_active = 0; // Saving an image can only be done after analysis
+	// Saving an image can only be done after analysis
+	buttons[0].is_active = 0;
 	buttons[0].is_hovered = 0;
 	buttons[0].text = IMG_LoadTexture(renderer, "ui/assets/save_image.png");
 
 	// "Auto rotate" button
 	buttons[1].is_active = 1;
 	buttons[1].is_hovered = 0;
-	buttons[1].text = IMG_LoadTexture(renderer, "ui/assets/auto_rotate.png");
+	buttons[1].text =
+		IMG_LoadTexture(renderer, "ui/assets/auto_rotate.png");
 
 	// "Start analysis" button
 	buttons[2].is_active = 1;
 	buttons[2].is_hovered = 0;
-	buttons[2].text = IMG_LoadTexture(renderer, "ui/assets/start_analysis.png");
+	buttons[2].text =
+		IMG_LoadTexture(renderer, "ui/assets/start_analysis.png");
 
 	// "Switch to preview" button
 	buttons[3].is_active = 0;
@@ -142,7 +146,8 @@ int main(int argc, char *argv[])
 	buttons[4].is_hovered = 0;
 	buttons[4].text = IMG_LoadTexture(renderer, "ui/assets/result.png");
 
-	update_buttons_pos(buttons, panel, preview); // initialize button positions
+	// initialize button positions
+	update_buttons_pos(buttons, panel, preview);
 
 	// MAIN LOOP
 	int running = 1;
@@ -159,17 +164,17 @@ int main(int argc, char *argv[])
                 win_w = event.window.data1;
                 win_h = event.window.data2;
 
-	        	// Update the zones according to the new window dimensions
+			// Update the zones to the new window size
    	        	panel = create_panel_rect(win_w, win_h);
  	        	preview = create_preview_rect(win_w, win_h);
 
-                // Update the slider's position 
+                // Update the slider's position
                 slider.axis.x = panel.x + panel.w / 10;
                 slider.axis.y = panel.y + panel.h / 4;
                 slider.axis.w = panel.w * 8 / 10;
 
                 int mx = slider.axis.x + (
-					(int)slider.axis.w*(slider.angle+180)/360
+				(int)slider.axis.w*(slider.angle+180)/360
 				);
                 slider.cursor.x = mx - slider.cursor.w / 2;
                 slider.cursor.y = slider.axis.y - 14;
@@ -179,18 +184,21 @@ int main(int argc, char *argv[])
 
 			// Update slider and buttons
             update_slider(&slider, &event);
-			int btn_index = update_buttons(buttons, nb_buttons, &event);
+			int btn_index =
+				update_buttons(buttons, nb_buttons, &event);
 			if (btn_index == 0) // SAVE IMAGE
 			{
 				if (res_img)
 				{
 					if (IMG_SavePNG(res_img, "result.png"))
 					{
-						printf("Error saving image: %s\n", IMG_GetError());
+						printf("Save error: %s\n",
+							IMG_GetError());
 					}
 					else
 					{
-						printf("Saved result to \"result.png\".\n");
+						printf("Saved result to "
+							"\"result.png\".\n");
 					}
 				}
 			} else if (btn_index == 1 || btn_index == 2)
@@ -199,7 +207,7 @@ int main(int argc, char *argv[])
                 SDL_Surface *auto_rot = SDL_DuplicateSurface(work_img);
                 adaptive_threshold(auto_rot);
                 denoise_binarized(auto_rot);
-                
+
                 struct matrix *mat = surface_to_matrix(auto_rot);
 
                 // determine deskew angle (between -45° and 45°)
@@ -218,8 +226,8 @@ int main(int argc, char *argv[])
                 denoise_binarized(auto_rot2);
                 // Translate it to a matrix
                 struct matrix *mat2 = surface_to_matrix(auto_rot2);
-                
-                
+
+
                 // Analysis for text orientation
                 struct analysis *a = analysis_run_quiet(mat2);
                 if (!a) {
@@ -244,13 +252,15 @@ int main(int argc, char *argv[])
 				if (btn_index == 2)
 				{
 					// Rotate the surface
-					SDL_Surface *rot = rotate_surface(work_img, slider.angle);
+					SDL_Surface *rot = rotate_surface(
+						work_img, slider.angle);
 
 					save_result(rot,"3-rotation.png");
 					adaptive_threshold(rot);
 					denoise_binarized(rot);
 					// Translate it to a matrix
-					struct matrix *mat = surface_to_matrix(rot);
+					struct matrix *mat =
+						surface_to_matrix(rot);
 					// Save an image of the rotated version
 					save_result(rot,"4-binarized.png");
 
@@ -262,22 +272,26 @@ int main(int argc, char *argv[])
 					// Save debug images
 					analysis_save_debug(a, rot);
 					size_t nb_words = 0;
-					struct found_word *words = solve_analysis(a,
+					struct found_word *words =
+						solve_analysis(a,
 						letter_network, &nb_words);
 
 					SDL_FreeSurface(res_img);
-					res_img = rotate_surface(og_img, slider.angle);
-					
-					draw_solution(res_img, a, words, nb_words);
+					res_img = rotate_surface(og_img,
+						slider.angle);
+
+					draw_solution(res_img, a, words,
+						nb_words);
 					free(words);
 
 					save_result(res_img,"8-result.png");
 					res_w = res_img->w;
 					res_h = res_img->h;
 					SDL_DestroyTexture(res_tex);
-					res_tex = SDL_CreateTextureFromSurface(renderer, res_img);
+					res_tex = SDL_CreateTextureFromSurface(
+						renderer, res_img);
 
-					// Switching automatically to result mode
+					// Switching to result mode
 					buttons[0].is_active = 1;
 					buttons[1].is_active = 0;
 					buttons[2].is_active = 0;
@@ -286,7 +300,7 @@ int main(int argc, char *argv[])
 					view_mode = 1;
 
 					analysis_destroy(a);
-					destroy_matrix(mat);	
+					destroy_matrix(mat);
 				}
 
 			}
@@ -328,7 +342,8 @@ int main(int argc, char *argv[])
 		// Display of the preview OR result image
 		if (view_mode == 0)
 		{
-			SDL_Rect fitted_preview = get_fitted_rect(preview, img_w, img_h);
+			SDL_Rect fitted_preview =
+				get_fitted_rect(preview, img_w, img_h);
 			SDL_RenderSetClipRect(renderer, &preview);
 			SDL_RenderCopyEx(
 				renderer,
@@ -343,7 +358,8 @@ int main(int argc, char *argv[])
 		}
 		else if (view_mode == 1 && res_tex)
 		{
-			SDL_Rect fitted_result = get_fitted_rect(preview, res_w, res_h);
+			SDL_Rect fitted_result =
+				get_fitted_rect(preview, res_w, res_h);
 			SDL_RenderCopy(renderer, res_tex, NULL, &fitted_result);
 		}
         SDL_RenderSetClipRect(renderer, NULL);
@@ -353,7 +369,8 @@ int main(int argc, char *argv[])
         SDL_Delay(1000/60);
     }
 
-	for (int i = 0; i < nb_buttons; i++) SDL_DestroyTexture(buttons[i].text);
+	for (int i = 0; i < nb_buttons; i++)
+		SDL_DestroyTexture(buttons[i].text);
 	SDL_DestroyTexture(display_tex);
 	SDL_DestroyTexture(res_tex);
 	IMG_Quit();

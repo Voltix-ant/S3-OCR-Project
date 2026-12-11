@@ -53,7 +53,7 @@ all: $(OBJ)
 	$(CC) $^ -o $(EXEC_NAME) $(CFLAGS) $(LIBFLAGS)
 
 analysis: $(COMMON_OBJ) $(ANALYSIS_OBJ)
-	# for analysis tests : 
+	# for analysis tests :
 	# compile the main function in analysis/src/analysis_main
 	$(CC) $^ -o analysis_test $(CFLAGS) $(LIBFLAGS)
 

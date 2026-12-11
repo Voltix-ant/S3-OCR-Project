@@ -8,7 +8,7 @@
 
 struct letter_grid {
     struct box_list *letters;    // sorted row by row, then left to right
-    size_t *row_start;           // index in letters of the first box of each row
+    size_t *row_start;           // index of the first box of each row
     size_t nb_rows;
 };
 

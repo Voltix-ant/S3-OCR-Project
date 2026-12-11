@@ -3,7 +3,7 @@
 void draw_rect_outline(
         SDL_Surface *s, SDL_Rect r, Uint32 px_color, int thickness
 ) {
-    /*This function draw a rectangle on a surface (used to show) areas for 
+    /*This function draw a rectangle on a surface (used to show) areas for
       debug purpose*/
 
     SDL_Rect top    = { r.x, r.y, r.w, thickness };
@@ -18,7 +18,7 @@ void draw_rect_outline(
 }
 
 void draw_regions(SDL_Surface *s, struct Region *r) {
-    /*This function does a DFS in the region tree of root r to draw all the 
+    /*This function does a DFS in the region tree of root r to draw all the
     regions*/
     if (r != NULL) {
         // Draw the root area
@@ -66,7 +66,7 @@ void draw_letter_grid(SDL_Surface *s, struct letter_grid *g, int color) {
 
 void save_result(SDL_Surface *s, char *filename) {
     mkdir("steps", 0755);
-    if (strlen(filename) > 100) 
+    if (strlen(filename) > 100)
         errx(1, "save_result : filename too long");
     char name[120] = "steps/";
     strcat(name,filename);

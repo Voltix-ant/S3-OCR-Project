@@ -23,9 +23,9 @@ struct region_stats {
 double compute_cv(const int *counts, int n, int *nb_runs);
 struct region_stats compute_region_stats(struct matrix *m, struct Region *r);
 
-void detect_noise_leaves(struct matrix *m, 
+void detect_noise_leaves(struct matrix *m,
         struct Region **l, size_t nb_leaves);
-void detect_grid_leaves(struct matrix *m, struct Region **l, 
+void detect_grid_leaves(struct matrix *m, struct Region **l,
         size_t nb_leaves);
 void detect_wordlist_leaves(struct Region **l, size_t nb_leaves);
 void classify_leaves(struct matrix *m, struct Region **l, size_t nb_leaves);

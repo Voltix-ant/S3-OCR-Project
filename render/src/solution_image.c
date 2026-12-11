@@ -3,14 +3,14 @@
 #include "draw.h"
 #include <err.h>
 
-static void compute_avg_ctr(const struct analysis *a, 
+static void compute_avg_ctr(const struct analysis *a,
         double **row_y, double **col_x, double *grid_radius) {
     size_t n_row = analysis_grid_rows(a);
     size_t n_col = analysis_grid_cols(a);
     if (n_row == 0 || n_col == 0) return;
 
     *row_y = calloc(n_row,sizeof(double));
-    if (!(*row_y)) 
+    if (!(*row_y))
         errx(1, "compute_avg_ctr : couldn't allocate memory");
     for (size_t y = 0; y < n_row; y++) {
         double sum = 0;
@@ -21,7 +21,7 @@ static void compute_avg_ctr(const struct analysis *a,
         (*row_y)[y] = sum / n_col;
     }
     *col_x = calloc(n_col,sizeof(double));
-    if (!(*col_x)) 
+    if (!(*col_x))
         errx(1, "compute_avg_ctr : couldn't allocate memory");
     for (size_t x = 0; x < n_col; x++) {
         double sum = 0;

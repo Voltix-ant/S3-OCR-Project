@@ -1,6 +1,6 @@
 #include "draw.h"
 
-static void blend_pixel(SDL_Surface *s, int x, int y, SDL_Color color, 
+static void blend_pixel(SDL_Surface *s, int x, int y, SDL_Color color,
         double alpha) {
     /* This function modifie the pixel (x,y) to apply a color above :
     new = old * (1 - alpha) + color * alpha*/

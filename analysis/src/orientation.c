@@ -14,7 +14,7 @@ int find_orientation(NeuralNetwork *net, const struct analysis *a) {
     /* Returns n between 0 and 3 to indicate that the image must be rotated
        of n*90° clockwise, -1 if it can't be decided. to do so, we try to
        recognize some letter in each direction with the neural network, the
-       orientation with the best confidence earn a vote, we choose the 
+       orientation with the best confidence earn a vote, we choose the
        orientation with the most votes (letters with not enough difference of
        confidence are put away -> symetric letters)*/
     const int wanted_votes = 30;
@@ -101,7 +101,6 @@ int find_orientation(NeuralNetwork *net, const struct analysis *a) {
             s_win = j;
         }
     }
-    // printf("Win : %i -> %i v, Sec : %i -> %i v\n",win,votes[win],s_win,votes[s_win]);
     if (votes[win] < 2 * votes[s_win]) return -1;
     return win;
 }
