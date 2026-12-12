@@ -18,13 +18,16 @@
 #define DEFAULT_LEARNING_RATE 0.5
 #define DEFAULT_BATCH_SIZE 16
 
-// images used when none is given on the command line
+// default training, when no image is given on the command line: every
+// training image, both augmentations, saved as the network of the application
 static char *default_images[] = {
     "img_training_dataset/lvl1-img1.png",
     "img_training_dataset/lvl1-img2.png",
     "img_training_dataset/lvl1-img3.png",
+    "img_training_dataset/lvl2-img1.png",
 };
 #define NB_DEFAULT_IMAGES (sizeof(default_images) / sizeof(*default_images))
+#define DEFAULT_TEST "img_test/lvl2-img2.png"
 
 /* Prints how to use the program and exits with `status`. */
 static void usage(const char *name, int status) {
@@ -34,8 +37,12 @@ static void usage(const char *name, int status) {
 		"[image.png ...]\n"
 		"Each image needs its labels in a .txt file of the same name,\n"
 		"and can have its word list in a .words file.\n"
-		"Without image, the level 1 images of img_training_dataset/ "
-		"are used.\n"
+		"Without image, the default network is trained: all the "
+		"images of\nimg_training_dataset/, with -a and -c, tested on "
+		DEFAULT_TEST " (if no -t),\nand saved to " LETTER_NETWORK_PATH
+		",\nthe network loaded by the application.\n"
+		"With images, the network is saved to " SAVE_DIR
+		"/letters_<hidden_size>.txt.\n"
 		"The test images (-t) are never used for the training.\n"
 		"-a adds a bold copy of every training letter.\n"
 		"-c adds a narrow copy of every training letter.\n",
@@ -396,9 +403,15 @@ int main(int argc, char **argv) {
 	// the arguments left after the options are the images
 	char **images = argv + optind;
 	size_t nb_images = (size_t)(argc - optind);
-	if (nb_images == 0) {
+	int default_training = nb_images == 0;
+	char default_test[] = DEFAULT_TEST;
+	if (default_training) {
 		images = default_images;
 		nb_images = NB_DEFAULT_IMAGES;
+		augment = AUGMENT_BOLD | AUGMENT_NARROW;
+		if (!test_list) {
+			test_list = default_test;
+		}
 	}
 
 	// same seed every run, so that two trainings can be compared
@@ -491,10 +504,16 @@ int main(int argc, char **argv) {
 		evaluate_tests(network, test_paths, tests, nb_tests);
 	}
 
-	// one file per hidden size, e.g. letters_64.txt
+	// the default training replaces the network of the application, the
+	// others get one file per hidden size, e.g. letters_64.txt
 	char save_path[64];
-	snprintf(save_path, sizeof(save_path), SAVE_DIR "/letters_%zu.txt",
-		 hidden_size);
+	if (default_training) {
+		snprintf(save_path, sizeof(save_path), "%s",
+			 LETTER_NETWORK_PATH);
+	} else {
+		snprintf(save_path, sizeof(save_path),
+			 SAVE_DIR "/letters_%zu.txt", hidden_size);
+	}
 	if (neural_network_save(network, save_path) == -1) {
 		warnx("cannot save the network to %s", save_path);
 	} else {

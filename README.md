@@ -203,11 +203,14 @@ neural_network_destroy(net);
 | `letter_evaluate(net, dataset, correct, total)` | Recognition rate on a dataset (0 to 1), and per letter if `correct` and `total` are not `NULL` |
 
 - `LETTER_NETWORK_PATH` (in `letters.h`) is the network loaded by default by
-  the application. Another trained network can be given as second argument:
+  the application: `neural_network/saves/letters_default.txt`, the only
+  network kept in the repository. Another network trained with `./train` can
+  be given as second argument:
 
   ```sh
-  ./ocr img_test/lvl1-img1.png                                   # default
-  ./ocr img_test/lvl1-img1.png neural_network/saves/letters_64.txt
+  ./ocr img_test/lvl2-img2.png                                   # default
+  ./train -n 64 -a -c img_training_dataset/*.png                 # letters_64.txt
+  ./ocr img_test/lvl2-img2.png neural_network/saves/letters_64.txt
   ```
 
   The paths are relative: run the application from the repository root.
@@ -218,18 +221,28 @@ neural_network_destroy(net);
 
 ```sh
 make train
+./train                                           # default network (run from the repository root)
 ./train [-n hidden_size] [-e epochs] [-r learning_rate] [-b batch_size] \
-        [-t test.png,test2.png] [-a] [-c] [image.png ...]   # run from the repository root
-./train -n 64 img_training_dataset/lvl1-img2.png \
-        img_training_dataset/lvl1-img3.png
-./train -n 64 -t img_test/lvl2-img2.png img_training_dataset/*.png
+        [-t test.png,test2.png] [-a] [-c] [image.png ...]
+./train -n 64 -a -c -t img_test/lvl2-img2.png img_training_dataset/*.png
 ./train -h                                        # help
 ```
 
 Default values: 128 hidden neurons, 30 epochs, learning rate 0.5, batches of
 16. Each image needs its labels in a `.txt` file of the same name
 (`img_training_dataset/lvl1-img2.png` → `img_training_dataset/lvl1-img2.txt`).
-Without image, the three level 1 images of `img_training_dataset/` are used.
+
+**Default network.** `./train` without image trains the network of the
+application: all the images of `img_training_dataset/`, with both
+augmentations (`-a` and `-c`), tested on `img_test/lvl2-img2.png` (unless
+`-t` is given), and saved to `neural_network/saves/letters_default.txt`,
+which replaces the network loaded by `./ocr`. The seed is fixed, so this
+gives back exactly the network of the repository.
+
+**Other trainings.** With images on the command line, the network is saved
+to `neural_network/saves/letters_<hidden_size>.txt` and the default network is
+not touched. These files are not kept in the repository (see `.gitignore`).
+
 The program:
 
 1. loads each image and applies the same pretreatment as `main.c`
@@ -247,7 +260,7 @@ The program:
 4. prints the training time, the recognition rate on the training data and
    the rate of every letter, then the same for each test image given with
    `-t` (comma-separated) and for all the test images together;
-5. saves the network to `neural_network/saves/letters_<hidden_size>.txt`.
+5. saves the network (see above for the file name).
 
 The test images are never used for the training: their rate shows how the
 network recognizes letters it has never seen, which the rate on the training
@@ -270,9 +283,8 @@ network confuses them with H, N and D. `-a` and `-c` can be combined
 The test images and the rate on the training data always use the real
 letters only.
 
-Only `letters_64.txt` and `letters_128.txt` are kept in the repository (see
-`.gitignore`): a 300 neuron network is about 6 MB of text. Both are trained on
-the three level 1 images; the application loads `letters_128.txt` by default.
+Only `letters_default.txt` is kept in the repository (see `.gitignore`): a
+300 neuron network is about 6 MB of text.
 
 If the pretreatment of `main.c` changes, `train_main.c` must be changed in the
 same way, otherwise the network learns on letters that the application will
@@ -282,16 +294,18 @@ never see.
 
 | Folder | Content | Use |
 |---|---|---|
-| `img_training_dataset/` | `lvl1-img1`, `lvl1-img2`, `lvl1-img3`, `lvl2-img1` | Training only |
-| `img_test/` | `lvl2-img2` (with its `.txt`) | Test only (`-t`) |
+| `img_training_dataset/` | `lvl1-img1`, `lvl1-img2`, `lvl1-img3`, `lvl2-img1`, with their `.txt` and `.words` | Training only |
+| `img_test/` | `lvl2-img2` (with its `.txt` and `.words`) | Test only (`-t`) |
+| `img_test/` | Copies of the other images, `other_1.png` | Images to try `./ocr` on |
 
 - An image is either a training image or a test image, never both: a test
   image used for the training would give a meaningless result (`train` warns
   about it).
-- `lvl2-img1` is skipped with a warning as long as the analysis does not find
-  its grid; it will be used as soon as the segmentation of the level 2
-  images works.
-- To add a training image, put it in `img_training_dataset/` with its `.txt`.
+- `lvl2-img2` is the only image never used for the training: its rate shows
+  how the network recognizes a font it has never seen.
+- To add a training image, put it in `img_training_dataset/` with its `.txt`
+  (and `.words`), add it to `default_images` in `train_main.c`, then run
+  `./train` again.
   Keep the repository light: only images that bring new fonts or noise.
 
 ### Results (cross-validation on the level 1 images)
@@ -311,6 +325,23 @@ The rate on the training data is 100 % in every case. Beyond 128 neurons the
 test rate does not improve (1 letter of 657) while the training time keeps
 growing: 128 is the default size. `lvl1-img2`, whose bold rounded font is the
 furthest from the others, is the hardest to recognize.
+
+### Results of the default network
+
+Trained on the 1 055 letters (grids and word lists) of
+`img_training_dataset/`, tested on the 244 letters of `img_test/lvl2-img2.png`
+(monospace bold font, never seen):
+
+| Training | Examples | Training time | Test `lvl2-img2` |
+|---|---|---|---|
+| No augmentation | 1 055 | 14.7 s | 85.25 % (208/244) |
+| `-a` (bold) | 2 110 | 28.8 s | 87.70 % (214/244) |
+| `-c` (narrow) | 2 110 | 30.8 s | 95.90 % (234/244) |
+| `-a -c` (default network) | 3 165 | 46.0 s | 97.54 % (238/244) |
+
+The 6 errors left are the 4 W (read as N), 1 I and 1 M. With 3 other seeds,
+128 neurons and a learning rate of 0.5 give 97.27 % on average, the best of
+the sizes (32, 64, 128) and rates (0.1, 0.5, 1) tried.
 
 ### Label files
 

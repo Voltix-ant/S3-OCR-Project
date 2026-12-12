@@ -10,7 +10,7 @@
 #define LETTER_OUTPUT_SIZE 26
 
 // Network loaded by the application (run it from the repository root)
-#define LETTER_NETWORK_PATH "neural_network/saves/letters_128.txt"
+#define LETTER_NETWORK_PATH "neural_network/saves/letters_default.txt"
 
 // Returns a neural network with the right layer sizes to recognize letters
 NeuralNetwork *letter_network_create(void);
