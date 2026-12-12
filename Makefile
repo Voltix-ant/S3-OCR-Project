@@ -52,7 +52,7 @@ all: $(OBJ)
 	# compile the whole project without the main in the different sections
 	$(CC) $^ -o $(EXEC_NAME) $(CFLAGS) $(LIBFLAGS)
 
-analysis: $(COMMON_OBJ) $(ANALYSIS_OBJ)
+analysis: $(OBJ)
 	# for analysis tests :
 	# compile the main function in analysis/src/analysis_main
 	$(CC) $^ -o analysis_test $(CFLAGS) $(LIBFLAGS)
@@ -82,8 +82,6 @@ clean:
 	# neural network :
 	$(RM) $(NEURAL_NETWORK_OBJ) neural_network_test
 	$(RM) $(TRAIN_MAIN:.c=.o) train
-	# solver :
-	$(RM) $(SOLVER_OBJ) solver
 	# ui :
 	$(RM) $(UI_OBJ)
 	# pretreatment
@@ -94,6 +92,8 @@ clean:
 	$(RM) $(LINK_SRC:.c=.o)
 	# result
 	$(RM) -f result.png
+	# solver :
+	$(RM) $(SOLVER_OBJ) solver
 
 .PHONY: all analysis neuralnetwork render train clean
 
