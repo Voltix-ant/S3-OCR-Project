@@ -61,7 +61,7 @@ analysis: $(COMMON_OBJ) $(ANALYSIS_OBJ)
 neuralnetwork: $(COMMON_OBJ) $(NEURAL_NETWORK_OBJ) $(ANALYSIS_SRC:.c=.o)
 	$(CC) $^ -o neural_network_test $(CFLAGS) $(LIBFLAGS)
 
-# letter network training: dataset from the level 1 images, then training
+# letter network training: dataset from the training images, then training
 train: $(COMMON_OBJ) $(NEURAL_NETWORK_SRC:.c=.o) $(TRAIN_MAIN:.c=.o) \
 	$(ANALYSIS_SRC:.c=.o) $(PRETREATMENT_OBJ)
 	$(CC) $^ -o train $(CFLAGS) $(LIBFLAGS)
