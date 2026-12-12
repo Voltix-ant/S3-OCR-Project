@@ -465,7 +465,7 @@ static size_t fill_missing_bands(int *band_start, int *band_end, size_t nb,
             int c = (int)(c0 + j * step + 0.5);
             new_start[out] = c - half < 0 ? 0 : c - half;
             new_end[out] = c + half > n - 1 ? n - 1 : c + half;
-            printf("remove_grid_lines : missing line guessed at %d\n", c);
+            // printf("remove_grid_lines : missing line guessed at %d\n", c);
             out++;
         }
     }
@@ -504,8 +504,8 @@ size_t remove_grid_lines(struct matrix *m, const struct Region *grid,
                                   h_start, h_end);
     size_t nb_v = find_line_bands(cov_v, width, win, max_thickness, min_cov,
                                   v_start, v_end);
-    printf("remove_grid_lines : char_h %d, win %d, %zu horizontal, "
-           "%zu vertical\n", char_h, win, nb_h, nb_v);
+    /*printf("remove_grid_lines : char_h %d, win %d, %zu horizontal, "
+           "%zu vertical\n", char_h, win, nb_h, nb_v);*/
 
     size_t erased = 0;
     if (nb_h >= 3 || nb_v >= 3) {
